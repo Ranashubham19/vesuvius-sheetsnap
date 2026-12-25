@@ -1,0 +1,283 @@
+"""Unit and physics-based verification tests for SheetSnap."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import numpy as np
+import pytest
+
+from sheetsnap.baselines import geometric_harmonic_inpaint, local_peak_snap
+from sheetsnap.ct_profile import SheetProfileConfig
+from sheetsnap.omezarr import OmeZarrVolume
+from sheetsnap.repair import RepairConfig, detect_and_fix_sheet_switches, find_fillable_holes, inpaint_holes_ct_guided
+from sheetsnap.solver import SnapConfig, snap_surface_global
+from sheetsnap.tifxyz_io import TifxyzMesh, export_obj, read_tifxyz, write_tifxyz
+
+
+def _make_synthetic_zarr_scroll(
+    tmp_path: Path,
+    brighter_neighbor: bool = True,
+    add_mineral_specks: bool = True,
+) -> tuple[OmeZarrVolume, TifxyzMesh, TifxyzMesh]:
+    """Create a local OME-Zarr v2 curved 3-winding cylindrical papyrus scroll with ground-truth surface."""
+    vol_dir = tmp_path / "synth-8.0um.zarr"
+    (vol_dir / "0").mkdir(parents=True)
+
+    sz, sy, sx = 96, 128, 128
+    zz, yy, xx = np.meshgrid(
+        np.arange(sz, dtype=np.float32),
+        np.arange(sy, dtype=np.float32),
+        np.arange(sx, dtype=np.float32),
+        indexing="ij",
+    )
+    cx, cy = 64.0, 64.0
+    r_grid = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+
+    # True target papyrus sheet at radius R0 = 36 + subtle organic ripple 1.5*sin(z/10)
+    r_true = 36.0 + 1.5 * np.sin(zz / 10.0)
+    # Adjacent inner wrap at R0 - 10 (10 voxels away) and brighter outer wrap at R0 + 10
+    r_inner = r_true - 10.0
+    r_outer = r_true + 10.0
+
+    # Background air ~55, target papyrus sheet peak ~155, outer wrap intentionally brighter (~195)
+    vol_arr = np.full((sz, sy, sx), 55.0, dtype=np.float32)
+    vol_arr += 100.0 * np.exp(-0.5 * ((r_grid - r_true) / 1.8) ** 2)
+    vol_arr += 95.0 * np.exp(-0.5 * ((r_grid - r_inner) / 1.8) ** 2)
+    outer_amp = 140.0 if brighter_neighbor else 95.0
+    vol_arr += outer_amp * np.exp(-0.5 * ((r_grid - r_outer) / 1.8) ** 2)
+
+    rng = np.random.default_rng(42)
+    vol_arr += rng.normal(0.0, 4.0, size=vol_arr.shape).astype(np.float32)
+
+    if add_mineral_specks:
+        # Inject bright 1-voxel mineral grains scattered near the target sheet
+        for _ in range(180):
+            sz_i = int(rng.integers(4, sz - 4))
+            sy_i = int(rng.integers(4, sy - 4))
+            sx_i = int(rng.integers(4, sx - 4))
+            vol_arr[sz_i, sy_i, sx_i] = 250.0
+
+    vol_u8 = np.clip(vol_arr, 0, 255).astype(np.uint8)
+
+    # Write minimal uncompressed Zarr v2 with 64^3 chunks
+    ch = 64
+    meta = {
+        "shape": [sz, sy, sx],
+        "chunks": [ch, ch, ch],
+        "dtype": "|u1",
+        "fill_value": 0,
+        "order": "C",
+        "filters": None,
+        "dimension_separator": "/",
+        "compressor": None,
+        "zarr_format": 2,
+    }
+    (vol_dir / "0" / ".zarray").write_text(json.dumps(meta), encoding="utf-8")
+    (vol_dir / ".zattrs").write_text(json.dumps({"multiscales": [{"axes": [{"name": "z"}, {"name": "y"}, {"name": "x"}], "datasets": [{"path": "0", "coordinateTransformations": [{"type": "scale", "scale": [1.0, 1.0, 1.0]}]}]}]}), encoding="utf-8")
+
+    for cz in range((sz + ch - 1) // ch):
+        for cy_i in range((sy + ch - 1) // ch):
+            for cx_i in range((sx + ch - 1) // ch):
+                block = np.zeros((ch, ch, ch), dtype=np.uint8)
+                sub = vol_u8[cz * ch : (cz + 1) * ch, cy_i * ch : (cy_i + 1) * ch, cx_i * ch : (cx_i + 1) * ch]
+                block[: sub.shape[0], : sub.shape[1], : sub.shape[2]] = sub
+                p = vol_dir / "0" / str(cz) / str(cy_i) / str(cx_i)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(block.tobytes(order="C"))
+
+    # Construct ground-truth target tifxyz mesh (24 x 36 grid covering an arc of the cylinder)
+    h, w = 24, 36
+    z_lin = np.linspace(12.0, 84.0, h, dtype=np.float64)
+    theta_lin = np.linspace(-0.75, 0.75, w, dtype=np.float64)
+    zg, tg = np.meshgrid(z_lin, theta_lin, indexing="ij")
+    rg = 36.0 + 1.5 * np.sin(zg / 10.0)
+    xg = cx + rg * np.cos(tg)
+    yg = cy + rg * np.sin(tg)
+
+    gt_mesh = TifxyzMesh(
+        x=xg.astype(np.float32),
+        y=yg.astype(np.float32),
+        z=zg.astype(np.float32),
+        valid=np.ones((h, w), dtype=bool),
+        scale=(0.3, 0.3),
+        name="gt_target",
+    )
+    gt_mesh.update_metadata()
+
+    # Construct outer neighbor winding mesh at R0 + 10
+    rg_out = rg + 10.0
+    nbr_mesh = TifxyzMesh(
+        x=(cx + rg_out * np.cos(tg)).astype(np.float32),
+        y=(cy + rg_out * np.sin(tg)).astype(np.float32),
+        z=zg.astype(np.float32),
+        valid=np.ones((h, w), dtype=bool),
+        scale=(0.3, 0.3),
+        name="outer_neighbor",
+    )
+    nbr_mesh.update_metadata()
+
+    volume = OmeZarrVolume(vol_dir)
+    return volume, gt_mesh, nbr_mesh
+
+
+def test_tifxyz_roundtrip_and_metadata(tmp_path: Path) -> None:
+    h, w = 16, 20
+    x = np.tile(np.linspace(10.0, 50.0, w, dtype=np.float32), (h, 1))
+    y = np.tile(np.linspace(20.0, 60.0, h, dtype=np.float32)[:, None], (1, w))
+    z = np.full((h, w), 100.0, dtype=np.float32)
+    valid = np.ones((h, w), dtype=bool)
+    valid[5:8, 6:10] = False
+
+    mesh = TifxyzMesh(x=x, y=y, z=z, valid=valid, scale=(0.5, 0.5), name="unit_patch")
+    out_dir = write_tifxyz(mesh, tmp_path / "out.tifxyz", write_mask=True)
+    loaded = read_tifxyz(out_dir)
+
+    assert loaded.shape == (h, w)
+    assert np.array_equal(loaded.valid, valid)
+    assert np.allclose(loaded.x[valid], x[valid])
+    assert loaded.meta["format"] == "tifxyz"
+    assert loaded.meta["bbox"][0][0] == pytest.approx(10.0)
+    assert loaded.meta["bbox"][1][0] == pytest.approx(50.0)
+    assert loaded.meta["area_vx2"] > 0.0
+
+    obj_path = export_obj(loaded, tmp_path / "out.obj")
+    assert obj_path.exists() and "f " in obj_path.read_text(encoding="utf-8")
+
+
+def test_sheetsnap_beats_local_peak_with_brighter_adjacent_winding(tmp_path: Path) -> None:
+    vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=True)
+    assert vol.voxel_size_um == pytest.approx(8.0)
+
+    # Perturb ground-truth mesh radially by smooth drift + high-freq wiggle (~2.0 vx error)
+    h, w = gt.shape
+    cx, cy = 64.0, 64.0
+    dx = gt.x - cx
+    dy = gt.y - cy
+    r_gt = np.sqrt(dx**2 + dy**2)
+    ux, uy = dx / r_gt, dy / r_gt
+
+    rng = np.random.default_rng(7)
+    rr_idx, cc_idx = np.meshgrid(np.linspace(-1, 1, h), np.linspace(-1, 1, w), indexing="ij")
+    drift = 1.8 * np.cos(1.5 * rr_idx) - 1.2 * np.sin(2.0 * cc_idx) + rng.normal(0.0, 0.7, size=(h, w))
+
+    pert = gt.copy()
+    pert.x = (gt.x + drift * ux).astype(np.float32)
+    pert.y = (gt.y + drift * uy).astype(np.float32)
+
+    # Search radius 12 voxels reaches the BRIGHTER adjacent wrap at +10 vx!
+    peak_res = local_peak_snap(pert, vol, search_radius_vx=12.0, step_vx=0.5)
+    snap_cfg = SnapConfig(profile=SheetProfileConfig(search_radius_vx=12.0, step_vx=0.5))
+    snap_res = snap_surface_global(pert, vol, config=snap_cfg, neighbor_meshes=[outer_nbr])
+
+    pert_err = np.linalg.norm(pert.xyz - gt.xyz, axis=-1)
+    peak_err = np.linalg.norm(peak_res.mesh.xyz - gt.xyz, axis=-1)
+    snap_err = np.linalg.norm(snap_res.mesh.xyz - gt.xyz, axis=-1)
+
+    pert_rmse = float(np.sqrt(np.mean(pert_err**2)))
+    peak_rmse = float(np.sqrt(np.mean(peak_err**2)))
+    snap_rmse = float(np.sqrt(np.mean(snap_err**2)))
+
+    # Local peak snap jumps onto the brighter outer wrap (>4 vx error), whereas SheetSnap recovers <0.6 vx RMSE!
+    assert peak_rmse > 5.0, f"Expected local peak snap to jump to brighter neighbor, got {peak_rmse}"
+    assert snap_rmse < 0.75, f"Expected sub-voxel SheetSnap accuracy, got {snap_rmse}"
+    assert snap_rmse < pert_rmse * 0.45
+    assert float(np.mean(snap_err > 3.0)) == 0.0
+
+
+def test_ct_guided_stripe_inpainting_beats_harmonic(tmp_path: Path) -> None:
+    vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=False)
+
+    # Mask an 8-column stripe (mirroring Issue #2923 PHercParis4 stripes) across curved cylinder!
+    striped = gt.copy()
+    stripe_cols = slice(14, 22)
+    striped.valid[:, stripe_cols] = False
+    striped.x[:, stripe_cols] = -1.0
+    striped.y[:, stripe_cols] = -1.0
+    striped.z[:, stripe_cols] = -1.0
+
+    fill_mask = find_fillable_holes(striped.valid, max_hole_radius_cells=8)
+    assert np.array_equal(fill_mask[:, stripe_cols], np.ones((gt.shape[0], 8), dtype=bool))
+
+    harm_res = geometric_harmonic_inpaint(striped, fill_mask=fill_mask)
+    ct_cfg = RepairConfig(
+        max_hole_radius_cells=8,
+        snap_config=SnapConfig(profile=SheetProfileConfig(search_radius_vx=10.0, step_vx=0.5)),
+    )
+    ct_res = inpaint_holes_ct_guided(striped, vol, config=ct_cfg, fill_mask=fill_mask, neighbor_meshes=[outer_nbr])
+
+    harm_err = np.linalg.norm(harm_res.mesh.xyz[fill_mask] - gt.xyz[fill_mask], axis=-1)
+    ct_err = np.linalg.norm(ct_res.mesh.xyz[fill_mask] - gt.xyz[fill_mask], axis=-1)
+
+    harm_rad = np.abs(np.sqrt((harm_res.mesh.x[fill_mask] - 64.0) ** 2 + (harm_res.mesh.y[fill_mask] - 64.0) ** 2)
+                      - np.sqrt((gt.x[fill_mask] - 64.0) ** 2 + (gt.y[fill_mask] - 64.0) ** 2))
+    ct_rad = np.abs(np.sqrt((ct_res.mesh.x[fill_mask] - 64.0) ** 2 + (ct_res.mesh.y[fill_mask] - 64.0) ** 2)
+                    - np.sqrt((gt.x[fill_mask] - 64.0) ** 2 + (gt.y[fill_mask] - 64.0) ** 2))
+
+    harm_rmse = float(np.sqrt(np.mean(harm_err**2)))
+    ct_rmse = float(np.sqrt(np.mean(ct_err**2)))
+    harm_rad_rmse = float(np.sqrt(np.mean(harm_rad**2)))
+    ct_rad_rmse = float(np.sqrt(np.mean(ct_rad**2)))
+
+    # Harmonic fill cuts a flat chord across the curved cylinder; CT-guided inpainting snaps onto the curved sheet!
+    assert ct_rmse < harm_rmse * 0.4, f"Expected CT-guided 3D ({ct_rmse:.3f}) << harmonic ({harm_rmse:.3f})"
+    assert ct_rad_rmse < harm_rad_rmse * 0.3, f"Expected CT-guided radial ({ct_rad_rmse:.3f}) << harmonic ({harm_rad_rmse:.3f})"
+    assert ct_rad_rmse < 0.25
+    assert ct_rmse < 0.75
+
+
+def test_sheet_switch_detection_and_unjumping(tmp_path: Path) -> None:
+    vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=False)
+
+    # Inject a localized sheet switch: push a 5x5 interior patch +10 voxels onto the outer wrap
+    cx, cy = 64.0, 64.0
+    dx, dy = gt.x - cx, gt.y - cy
+    r_gt = np.sqrt(dx**2 + dy**2)
+    ux, uy = dx / r_gt, dy / r_gt
+
+    jumped = gt.copy()
+    patch = (slice(9, 14), slice(15, 20))
+    jumped.x[patch] = (gt.x[patch] + 10.0 * ux[patch]).astype(np.float32)
+    jumped.y[patch] = (gt.y[patch] + 10.0 * uy[patch]).astype(np.float32)
+
+    rcfg = RepairConfig(
+        normal_step_jump_threshold_vx=4.0,
+        min_neighbor_winding_dist_vx=4.0,
+        snap_config=SnapConfig(profile=SheetProfileConfig(search_radius_vx=10.0, step_vx=0.5)),
+    )
+    fixed = detect_and_fix_sheet_switches(jumped, vol, config=rcfg, neighbor_meshes=[outer_nbr])
+
+    before_rmse = float(np.sqrt(np.mean(np.linalg.norm(jumped.xyz[patch] - gt.xyz[patch], axis=-1) ** 2)))
+    after_rmse = float(np.sqrt(np.mean(np.linalg.norm(fixed.mesh.xyz[patch] - gt.xyz[patch], axis=-1) ** 2)))
+
+    assert before_rmse > 9.5
+    assert after_rmse < 0.85, f"Expected sheet-switch un-jump < 0.85 vx RMSE, got {after_rmse:.3f}"
+
+
+def test_resolution_invariance_at_2um(tmp_path: Path) -> None:
+    """Verify physical-resolution normalization allows larger voxel displacements at 2.4 um without over-anchoring."""
+    vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=False)
+    # Simulate 2.4 um scan label with a 3.5-voxel drift (~8.4 um)
+    vol.voxel_size_um = 2.4
+    cx, cy = 64.0, 64.0
+    dx, dy = gt.x - cx, gt.y - cy
+    r_gt = np.sqrt(dx**2 + dy**2)
+    ux, uy = dx / r_gt, dy / r_gt
+
+    pert = gt.copy()
+    pert.x = (gt.x - 3.5 * ux).astype(np.float32)
+    pert.y = (gt.y - 3.5 * uy).astype(np.float32)
+
+    res = snap_surface_global(
+        pert,
+        vol,
+        config=SnapConfig(
+            profile=SheetProfileConfig(search_radius_vx=12.0, step_vx=0.5, sheet_thickness_um=14.0),
+            min_winding_separation_vx=4.0,
+        ),
+        neighbor_meshes=[outer_nbr],
+    )
+    err = np.linalg.norm(res.mesh.xyz - gt.xyz, axis=-1)
+    rmse = float(np.sqrt(np.mean(err**2)))
+    assert rmse < 0.85, f"Expected resolution-invariant 2.4 um recovery < 0.85 vx, got {rmse:.3f}"
+

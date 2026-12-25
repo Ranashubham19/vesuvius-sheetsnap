@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vesuvius-sheetsnap"
+version = "0.1.0"
+description = "CPU-only CT-guided global non-crossing surface snapping, sheet-switch correction, and biharmonic hole/stripe inpainting for Vesuvius Challenge tifxyz meshes and OME-Zarr volumes."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Shubham Rana" }]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "tifffile>=2023.7",
+    "Pillow>=10.0",
+    "matplotlib>=3.7",
+    "zarr>=2.16",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+sheetsnap = "sheetsnap.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Ranashubham19/vesuvius-sheetsnap"
+Repository = "https://github.com/Ranashubham19/vesuvius-sheetsnap"
+Issues = "https://github.com/Ranashubham19/vesuvius-sheetsnap/issues"
+
+[tool.setuptools.packages.find]
+include = ["sheetsnap*"]
