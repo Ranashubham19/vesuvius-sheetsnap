@@ -1,4 +1,4 @@
-"""Authoritative, zero-circularity real-scroll benchmark suite for SheetSnap v0.3.0.
+"""Authoritative, zero-circularity real-scroll benchmark suite for SheetSnap v0.3.1.
 
 Streams minimal OME-Zarr chunks directly from s3://vesuvius-challenge-open-data across 4 real scrolls
 and both scan regimes (2.4 um & 8.6-9.4 um), comparing honestly against steelman Python baselines:
@@ -743,7 +743,7 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     results: Dict = {
-        "version": "0.3.0",
+        "version": "0.3.1",
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "zero_circularity": True,
     }
@@ -758,7 +758,7 @@ def main() -> None:
     results["total_benchmark_sec"] = round(time.perf_counter() - t0, 2)
     out_json = ROOT / "docs" / "benchmark_results.json"
     out_json.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-    print(f"\nSaved complete v0.3.0 zero-circularity benchmark results to {out_json} in {results['total_benchmark_sec']}s")
+    print(f"\nSaved complete v0.3.1 zero-circularity benchmark results to {out_json} in {results['total_benchmark_sec']}s")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0",
-  "timestamp": "2026-12-25T05:53:26Z",
+  "version": "0.3.1",
+  "timestamp": "2026-12-25T06:54:10Z",
   "zero_circularity": true,
   "exp1_pherc0139_9um": {
     "voxel_size_um": 9.362,
@@ -161,7 +161,7 @@
       "mean_confidence": 0.8405187726020813,
       "used_neural_pred": false,
       "chunks_fetched": 24,
-      "runtime_sec": 0.8190443000057712
+      "runtime_sec": 1.2304765000008047
     },
     "noncircular_perturbation_recovery": {
       "Perturbed Input (from unmodified w025)": {
@@ -219,7 +219,7 @@
       "mean_confidence": 0.9048178791999817,
       "used_neural_pred": true,
       "chunks_fetched": 24,
-      "runtime_sec": 1.8881036999518983
+      "runtime_sec": 1.8927507999469526
     },
     "tiled_9tile_consistency": {
       "tiles_processed": 9,
@@ -318,7 +318,7 @@
       "mean_confidence": 0.8194601535797119,
       "used_neural_pred": false,
       "chunks_fetched": 34,
-      "runtime_sec": 1.1425227000145242
+      "runtime_sec": 0.9561356999911368
     }
   },
   "exp3_pherc1667_2um": {
@@ -412,7 +412,7 @@
       "mean_confidence": 0.6784700155258179,
       "used_neural_pred": false,
       "chunks_fetched": 27,
-      "runtime_sec": 0.5778716999921016
+      "runtime_sec": 0.49633120000362396
     }
   },
   "exp4_noncircular_curved_stripe": {
@@ -602,8 +602,8 @@
       "ct_snapped": 1,
       "mean_ct_correction_over_bridge_vx": 2.5584630966186523,
       "max_ct_correction_over_bridge_vx": 7.039224147796631,
-      "runtime_sec": 0.2690895000123419
+      "runtime_sec": 0.3012573000160046
     }
   },
-  "total_benchmark_sec": 109.2
+  "total_benchmark_sec": 131.97
 }

@@ -11,6 +11,7 @@ __pycache__/
 # Downloaded S3 meshes, Zarr chunks & scratch outputs (re-streamed on demand)
 data_cache/
 docs/outputs/
+*.local.md
 *.tif.tmp
 .DS_Store
 Thumbs.db

@@ -54,7 +54,7 @@ class OmeZarrVolume:
             url = f"{self.source}/{rel_path.lstrip('/')}"
             last_err: Optional[Exception] = None
             for attempt in range(max(1, retries)):
-                req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.3"})
+                req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.3.1"})
                 try:
                     with urllib.request.urlopen(req, timeout=timeout) as resp:
                         return resp.read()
@@ -212,6 +212,13 @@ class OmeZarrVolume:
         if len(self._cache) > self.max_cache_chunks:
             self._cache.popitem(last=False)
         return arr
+
+    def trim_cache(self, max_chunks: Optional[int] = None) -> None:
+        """Bound in-memory LRU cache size while preserving hot overlapping-tile chunks."""
+        if max_chunks is not None:
+            self.max_cache_chunks = max(1, int(max_chunks))
+        while len(self._cache) > self.max_cache_chunks:
+            self._cache.popitem(last=False)
 
     def prefetch_chunks(self, chunk_keys: Sequence[Tuple[int, int, int]]) -> None:
         missing = [k for k in dict.fromkeys(chunk_keys) if k not in self._cache]

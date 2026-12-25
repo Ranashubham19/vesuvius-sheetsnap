@@ -5,8 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
+import time
 from typing import Any, Dict, Optional, Tuple
+import urllib.error
 import urllib.request
+import uuid
 
 import numpy as np
 import tifffile
@@ -23,7 +26,7 @@ class TifxyzMesh:
         x, y, z: float32 arrays of shape (H, W) storing 3D volume voxel coordinates.
             Invalid cells are encoded as -1.0 (or <= 0 / non-finite when read).
         valid: bool array of shape (H, W) marking valid surface cells.
-        scale: (scale_y, scale_x) grid step scale from meta.json.
+        scale: (scale_x, scale_y) UV grid scale from meta.json (cells per voxel, 1 / step_vx).
         meta: Raw metadata dictionary preserved and updated on write.
         name: Human-readable mesh identifier.
     """
@@ -162,7 +165,10 @@ class TifxyzMesh:
         meta.setdefault("uuid", self.name)
         meta["scale"] = [float(self.scale[0]), float(self.scale[1])]
         meta["bbox"] = self.compute_bbox()
-        meta["area_vx2"] = self.compute_area_vx2()
+        area = self.compute_area_vx2()
+        meta["area_vx2"] = area
+        if "area" in meta:
+            meta["area"] = area
         self.meta = meta
         return meta
 
@@ -184,11 +190,14 @@ def read_tifxyz(path: Path | str, use_mask: bool = True) -> TifxyzMesh:
     raw_scale = meta.get("scale", [0.05, 0.05])
     scale = (float(raw_scale[0]), float(raw_scale[1]))
 
-    # Exact VC3D QuadSurface validity semantics: finite, not -1 sentinel, and positive coordinates
+    # Exact vc_reader / VC3D QuadSurface validity semantics: finite, non-negative, not -1 sentinel, not all-zero
     valid = (
         np.isfinite(x)
         & np.isfinite(y)
         & np.isfinite(z)
+        & (x >= 0.0)
+        & (y >= 0.0)
+        & (z >= 0.0)
         & (x != INVALID_SENTINEL)
         & (y != INVALID_SENTINEL)
         & (z != INVALID_SENTINEL)
@@ -197,9 +206,25 @@ def read_tifxyz(path: Path | str, use_mask: bool = True) -> TifxyzMesh:
 
     mask_path = root / "mask.tif"
     if use_mask and mask_path.exists():
-        mask = tifffile.imread(mask_path)
-        if mask.shape == valid.shape:
-            valid = valid & (mask > 0)
+        # Support single-page and VC3D multi-page / integer-upsampled (e.g. 2x) mask.tif (page 0 = validity)
+        with tifffile.TiffFile(mask_path) as tf:
+            mask = tf.pages[0].asarray()
+        if mask.ndim == 3:
+            mask = mask[0]
+        if (
+            mask.ndim == 2
+            and mask.shape[0] >= valid.shape[0]
+            and mask.shape[1] >= valid.shape[1]
+            and (mask.shape[0] % valid.shape[0] == 0)
+            and (mask.shape[1] % valid.shape[1] == 0)
+        ):
+            fy = mask.shape[0] // valid.shape[0]
+            fx = mask.shape[1] // valid.shape[1]
+            if fy == 1 and fx == 1:
+                valid = valid & (mask != 0)
+            else:
+                blocks = mask.reshape(valid.shape[0], fy, valid.shape[1], fx)
+                valid = valid & np.all(blocks != 0, axis=(1, 3))
 
     return TifxyzMesh(x=x, y=y, z=z, valid=valid, scale=scale, meta=meta, name=root.name)
 
@@ -271,29 +296,64 @@ def export_vc3d_points_json(
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     pts = np.asarray(points_xyz, dtype=np.float64).reshape(-1, 3)
+    creation_ms = int(time.time() * 1000)
 
     points_dict: Dict[str, Any] = {}
-    for idx, (px, py, pz) in enumerate(pts):
+    pt_id = 1
+    for px, py, pz in pts:
         if not (np.isfinite(px) and np.isfinite(py) and np.isfinite(pz)):
             continue
-        points_dict[str(idx)] = {
-            "id": idx,
+        points_dict[str(pt_id)] = {
+            "id": pt_id,
             "p": [float(px), float(py), float(pz)],
+            "creation_time": creation_ms,
+            "wind_a": None,
         }
+        pt_id += 1
 
+    raw_tags = metadata if metadata is not None else {"source": "vesuvius-sheetsnap"}
+    tags_dict: Dict[str, str] = {str(k): str(v) for k, v in raw_tags.items()}
+
+    # Matches volume-cartographer PointCollections::loadFromJSON schema (version "1", RFC-4122 uuid, 1-based IDs)
     payload: Dict[str, Any] = {
+        "vc_pointcollections_json_version": "1",
         "collections": {
-            "0": {
-                "id": 0,
+            "1": {
+                "id": 1,
+                "uuid": str(uuid.uuid4()),
                 "name": collection_name,
                 "color": [float(color_rgb[0]), float(color_rgb[1]), float(color_rgb[2])],
                 "points": points_dict,
-                "metadata": metadata or {"source": "vesuvius-sheetsnap"},
+                "metadata": {"winding_is_absolute": False},
+                "tags": tags_dict,
             }
-        }
+        },
     }
     out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return out
+
+
+def _download_with_retry(url: str, timeout: int = 60, retries: int = 3, allow_missing: bool = False) -> Optional[bytes]:
+    last_err: Optional[Exception] = None
+    for attempt in range(max(1, retries)):
+        req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.3.1"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as exc:
+            if allow_missing and exc.code in (403, 404):
+                return None
+            if exc.code >= 500 or exc.code == 429:
+                last_err = exc
+            else:
+                raise
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_err = exc
+        if attempt + 1 < retries:
+            time.sleep(0.5 * (2 ** attempt))
+    if last_err is not None:
+        raise last_err
+    return None
 
 
 def fetch_s3_tifxyz(
@@ -311,19 +371,17 @@ def fetch_s3_tifxyz(
         local_file = dest / fname
         if force or not local_file.exists():
             url = f"{bucket_url.rstrip('/')}/{prefix}/{fname}"
-            req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.3"})
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                local_file.write_bytes(resp.read())
+            data = _download_with_retry(url, timeout=60, retries=3, allow_missing=False)
+            if data is None:
+                raise FileNotFoundError(f"Failed to download {url}")
+            local_file.write_bytes(data)
 
-    # Optional mask.tif (ignore 404 cleanly)
+    # Optional mask.tif (ignore 403/404 cleanly, retry transient timeouts)
     mask_file = dest / "mask.tif"
     if force or not mask_file.exists():
-        try:
-            url = f"{bucket_url.rstrip('/')}/{prefix}/mask.tif"
-            req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.3"})
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                mask_file.write_bytes(resp.read())
-        except Exception:
-            pass
+        url = f"{bucket_url.rstrip('/')}/{prefix}/mask.tif"
+        mask_data = _download_with_retry(url, timeout=30, retries=3, allow_missing=True)
+        if mask_data is not None:
+            mask_file.write_bytes(mask_data)
 
     return read_tifxyz(dest)

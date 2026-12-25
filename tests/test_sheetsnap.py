@@ -402,8 +402,14 @@ def test_tiled_inpaint_and_vc3d_points_export(tmp_path: Path) -> None:
 
     pts_path = export_vc3d_points_json(res.mesh.xyz[res.repaired_mask], tmp_path / "markers.json", collection_name="test_holes")
     doc = json.loads(pts_path.read_text(encoding="utf-8"))
-    assert doc["collections"]["0"]["name"] == "test_holes"
-    assert len(doc["collections"]["0"]["points"]) == 49
+    assert doc["vc_pointcollections_json_version"] == "1"
+    col1 = doc["collections"]["1"]
+    assert col1["name"] == "test_holes"
+    assert len(col1["uuid"]) == 36
+    assert col1["metadata"]["winding_is_absolute"] is False
+    assert col1["tags"]["source"] == "vesuvius-sheetsnap"
+    assert len(col1["points"]) == 49
+    assert "creation_time" in col1["points"]["1"] and "wind_a" in col1["points"]["1"]
 
 
 def test_steelman_baselines_dist_straight_and_smoothed_peak(tmp_path: Path) -> None:
@@ -438,6 +444,135 @@ def test_steelman_baselines_dist_straight_and_smoothed_peak(tmp_path: Path) -> N
     # 2. Test smoothed local peak baseline executes cleanly
     sm_peak = local_peak_snap_smoothed(gt, vol, search_radius_vx=5.0, step_vx=0.5)
     assert sm_peak.mesh.shape == gt.shape
+
+
+def test_vc3d_multipage_2x_mask_and_negative_coord_validity(tmp_path: Path) -> None:
+    """Verify exact vc_reader C++ rules: multi-page 2x mask.tif, negative coordinate invalidation, and border clamping."""
+    import tifffile
+    from sheetsnap.cli import main as cli_main
+
+    vol, gt, _ = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=False, add_mineral_specks=False)
+    h, w = 10, 12
+    sub = gt.crop(0, h, 0, w)
+    sub.meta["area"] = 123.0
+    sub.x[2, 3] = -0.25  # vc_reader marks any negative coordinate invalid
+    sub.x[0, 0] = 0.25   # near-zero valid border coordinate
+    out_dir = tmp_path / "vc_rules.tifxyz"
+    write_tifxyz(sub, out_dir, write_mask=False)
+
+    # Write a 2-page VC3D mask.tif: page 0 at 2x grid resolution, page 1 at unrelated render size (5, 7)
+    mask_p0 = np.full((2 * h, 2 * w), 255, dtype=np.uint8)
+    mask_p0[9, 11] = 0  # invalidates grid cell (4, 5)
+    with tifffile.TiffWriter(out_dir / "mask.tif") as tw:
+        tw.write(mask_p0, photometric="minisblack")
+        tw.write(np.full((5, 7), 9, dtype=np.uint8), photometric="minisblack")
+
+    loaded = read_tifxyz(out_dir, use_mask=True)
+    assert not loaded.valid[2, 3], "Negative coordinate must be marked invalid matching vc_reader::vertexValid"
+    assert not loaded.valid[4, 5], "2x multi-page mask.tif zero pixel must invalidate covered vertex (4, 5)"
+    assert loaded.valid[0, 0]
+    assert loaded.meta["area"] == pytest.approx(loaded.meta["area_vx2"])
+
+    # Push near-zero vertex toward negative X and verify solver clamps >= 0 so vc_reader never drops it
+    snapped = snap_surface_global(loaded, vol, config=SnapConfig(profile=SheetProfileConfig(search_radius_vx=6.0)))
+    assert np.all(snapped.mesh.x[snapped.mesh.valid] >= 0.0)
+    assert np.all(snapped.mesh.y[snapped.mesh.valid] >= 0.0)
+    assert np.all(snapped.mesh.z[snapped.mesh.valid] >= 0.0)
+
+    # Verify CLI end-to-end with --voxel-size-um and --level flags
+    cli_out = tmp_path / "cli_snapped.tifxyz"
+    cli_pts = tmp_path / "cli_pts.vc3d.json"
+    rc = cli_main([
+        "snap",
+        "--mesh", str(out_dir),
+        "--volume", str(tmp_path / "synth-8.0um.zarr"),
+        "--voxel-size-um", "8.0",
+        "--level", "0",
+        "--write-mask",
+        "--vc3d-points", str(cli_pts),
+        "--out", str(cli_out),
+    ])
+    assert rc == 0 and (cli_out / "mask.tif").exists() and cli_pts.exists()
+
+
+def test_sheet_switch_unjumping_without_neighbor_and_coarse_curvature_safety(tmp_path: Path) -> None:
+    """Verify sheet-switch un-jumping works WITHOUT --neighbor and flags 0 false positives on smooth coarse curves."""
+    from sheetsnap.repair import detect_sheet_switch_suspects
+
+    vol, gt, _ = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=False)
+
+    # 1. Smooth coarse-grid cylindrical wrap (~20 vx isotropic spacing) must produce 0 false-positive suspects
+    hc, wc = 20, 24
+    zc, tc = np.meshgrid(np.linspace(10.0, 390.0, hc), np.linspace(-1.1, 1.1, wc), indexing="ij")
+    rc_rad = 210.0
+    coarse = TifxyzMesh(
+        x=(200.0 + rc_rad * np.cos(tc)).astype(np.float32),
+        y=(200.0 + rc_rad * np.sin(tc)).astype(np.float32),
+        z=zc.astype(np.float32),
+        valid=np.ones((hc, wc), dtype=bool),
+        scale=(0.05, 0.05),
+        name="coarse_smooth_wrap",
+    )
+    assert coarse.median_grid_spacing() > 15.0
+    assert int(np.sum(detect_sheet_switch_suspects(coarse, normal_step_threshold_vx=4.0))) == 0
+
+    # 2. Un-jump a 5x5 +10 vx island WITHOUT providing neighbor_meshes (closed jump-ring interior fill + tiled path)
+    cx, cy = 64.0, 64.0
+    dx, dy = gt.x - cx, gt.y - cy
+    r_gt = np.sqrt(dx**2 + dy**2)
+    ux, uy = dx / r_gt, dy / r_gt
+
+    jumped = gt.copy()
+    patch = (slice(9, 14), slice(15, 20))
+    jumped.x[patch] = (gt.x[patch] + 10.0 * ux[patch]).astype(np.float32)
+    jumped.y[patch] = (gt.y[patch] + 10.0 * uy[patch]).astype(np.float32)
+
+    fixed = detect_and_fix_sheet_switches(
+        jumped,
+        vol,
+        config=RepairConfig(
+            normal_step_jump_threshold_vx=4.0,
+            snap_config=SnapConfig(profile=SheetProfileConfig(search_radius_vx=10.0, step_vx=0.5)),
+        ),
+        neighbor_meshes=None,
+        tile_config=TileConfig(tile_size=18, overlap=6),
+    )
+    after_rmse = float(np.sqrt(np.mean(np.linalg.norm(fixed.mesh.xyz[patch] - gt.xyz[patch], axis=-1) ** 2)))
+    assert after_rmse < 0.90, f"Expected neighbor-free tiled sheet-switch un-jump < 0.90 vx, got {after_rmse:.3f}"
+
+
+def test_lru_tile_cache_reuse_and_scattered_hole_clusters(tmp_path: Path) -> None:
+    """Verify TileConfig LRU trimming reuses overlapping chunks (no full cache wipe) and scattered holes solve locally."""
+    vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=False, add_mineral_specks=False)
+    total_vol_chunks = ((96 + 63) // 64) * ((128 + 63) // 64) * ((128 + 63) // 64)  # 8 chunks total in synthetic volume
+
+    vol.chunks_fetched = 0
+    _ = snap_surface_tiled(
+        gt,
+        vol,
+        config=SnapConfig(profile=SheetProfileConfig(search_radius_vx=6.0, step_vx=0.5)),
+        tile_config=TileConfig(tile_size=14, overlap=6, evict_cache_between_tiles=True, max_cache_chunks_per_tile=16),
+        neighbor_meshes=[outer_nbr],
+    )
+    # With LRU trim_cache (instead of _cache.clear()), 6+ overlapping tiles fetch each intersecting chunk only ONCE!
+    assert vol.chunks_fetched <= total_vol_chunks
+
+    # Scattered corner holes: verify per-cluster ROI inpainting repairs both accurately
+    scattered = gt.copy()
+    scattered.valid[2:5, 2:5] = False
+    scattered.valid[19:22, 31:34] = False
+    scattered.x[~scattered.valid] = scattered.y[~scattered.valid] = scattered.z[~scattered.valid] = -1.0
+    rep = inpaint_holes_ct_guided(
+        scattered,
+        vol,
+        config=RepairConfig(
+            max_hole_radius_cells=6,
+            snap_config=SnapConfig(profile=SheetProfileConfig(search_radius_vx=8.0, step_vx=0.5)),
+        ),
+    )
+    assert rep.stats["repaired_cells"] == 18
+    err = np.linalg.norm(rep.mesh.xyz[rep.repaired_mask] - gt.xyz[rep.repaired_mask], axis=-1)
+    assert float(np.sqrt(np.mean(err**2))) < 0.75
 
 
 

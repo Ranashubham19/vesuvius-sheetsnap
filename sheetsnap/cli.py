@@ -48,6 +48,8 @@ def _add_common_args(subparser: argparse.ArgumentParser) -> None:
     subparser.add_argument("--neighbor", action="append", default=[], help="Optional adjacent winding tifxyz directory (repeatable).")
     subparser.add_argument("--surface-pred", type=str, default=None, help="Optional neural surface-prediction OME-Zarr (e.g. surface_m7 / surface_recto).")
     subparser.add_argument("--surface-pred-weight", type=float, default=0.55, help="Fusion weight for --surface-pred in [0, 1] (default: 0.55).")
+    subparser.add_argument("--level", type=int, default=0, help="OME-Zarr multiscale pyramid level (default: 0).")
+    subparser.add_argument("--voxel-size-um", type=float, default=None, help="Override physical voxel size in micrometers (auto-inferred from OME-Zarr metadata/URL by default).")
     subparser.add_argument("--crop", type=str, default=None, help="Optional UV crop 'r0,r1,c0,c1'.")
     subparser.add_argument("--upsample", type=int, default=1, help="Optional integer UV sub-grid densification factor (default: 1).")
     subparser.add_argument("--tile-size", type=int, default=96, help="Tile size in UV cells for whole-scroll processing (default: 96).")
@@ -94,9 +96,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     crop = _parse_crop(args.crop)
     mesh = _load_mesh(args.mesh, crop, upsample=args.upsample)
-    vol = OmeZarrVolume(args.volume, disk_cache_dir=args.cache_dir)
+    vol = OmeZarrVolume(args.volume, level=args.level, voxel_size_um=args.voxel_size_um, disk_cache_dir=args.cache_dir)
     pred_cache = (Path(args.cache_dir) / "surface_pred") if args.cache_dir else None
-    pred_vol = OmeZarrVolume(args.surface_pred, disk_cache_dir=pred_cache) if args.surface_pred else None
+    pred_vol = (
+        OmeZarrVolume(args.surface_pred, level=args.level, voxel_size_um=args.voxel_size_um, disk_cache_dir=pred_cache)
+        if args.surface_pred
+        else None
+    )
     neighbors = [read_tifxyz(n) for n in args.neighbor]
     tcfg = TileConfig(tile_size=args.tile_size, overlap=args.overlap)
 
@@ -178,9 +184,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         write_tifxyz(res.mesh, args.out, write_mask=args.write_mask)
         if args.export_obj:
             export_obj(res.mesh, args.export_obj)
-        if args.vc3d_points and res.repaired_mask.any():
+        if args.vc3d_points:
+            import numpy as np
+            pts = res.mesh.xyz[res.repaired_mask] if res.repaired_mask.any() else np.zeros((0, 3), dtype=np.float32)
             export_vc3d_points_json(
-                res.mesh.xyz[res.repaired_mask],
+                pts,
                 args.vc3d_points,
                 collection_name="sheetsnap_inpainted_cells",
                 color_rgb=(0.0, 1.0, 0.5),
@@ -221,13 +229,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             config=rcfg,
             neighbor_meshes=neighbors or None,
             surface_pred_volume=pred_vol,
+            tile_config=tcfg,
         )
         write_tifxyz(res.mesh, args.out, write_mask=args.write_mask)
         if args.export_obj:
             export_obj(res.mesh, args.export_obj)
-        if args.vc3d_points and res.repaired_mask.any():
+        if args.vc3d_points:
+            import numpy as np
+            pts = res.mesh.xyz[res.repaired_mask] if res.repaired_mask.any() else np.zeros((0, 3), dtype=np.float32)
             export_vc3d_points_json(
-                res.mesh.xyz[res.repaired_mask],
+                pts,
                 args.vc3d_points,
                 collection_name="sheetsnap_fixed_switches",
                 color_rgb=(1.0, 0.25, 0.25),

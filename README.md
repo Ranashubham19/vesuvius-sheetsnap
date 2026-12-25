@@ -1,4 +1,4 @@
-# SheetSnap (`vesuvius-sheetsnap`) — v0.3.0
+# SheetSnap (`vesuvius-sheetsnap`) — v0.3.1
 
 **CPU-only, cloud-native CT-guided & Hybrid Neural (`surface_m7_nnunet` / `surface_recto`) global non-crossing surface snapping, tiled whole-scroll processing, sheet-switch correction, and biharmonic hole/stripe inpainting for Vesuvius Challenge `tifxyz` meshes and OME-Zarr volumes.**
 
@@ -15,14 +15,14 @@ Directly targeting two explicit bottlenecks from [Vesuvius Challenge 2026 Open P
 2. **Why purely geometric inpainting fails on curved wraps:** Pure geometric surface infill — including both 1st-order Laplacian harmonic fill and the `DistLoss + StraightLoss` nonlinear least-squares objective used in VC3D's `InpaintSurface.cpp` — has zero CT or neural surface guidance. Across real published holes (`PHerc. 0139`) and real 8-column `2.4 µm` Issue `#2923` stripes (`PHercParis4`), purely geometric solvers cut chords into dark inter-wrap air voids (**0.0%–11.1% on `surface_m7`** inside a real 60×60 vx hole; **30.5–32.4 P10 CT** across a real 162-vx `2.4 µm` stripe). Furthermore, `InpaintSurface.cpp` skips cross-mesh stripes touching row `0`/`H-1` (`if (on_border || r1 < 0) continue`).
 3. **Why resolution-naive regularization breaks at 2.4 µm:** Voxel-unit regularizers tuned for 8–9 µm scans over-anchor 2.4 µm ESRF scans by ~11–16×.
 
-**SheetSnap v0.3.0 runs entirely on a standard laptop CPU (Intel Core i3, 8 GB RAM, zero GPU required), streams only intersecting OME-Zarr chunks from AWS Open Data (`s3://vesuvius-challenge-open-data`) with automatic HTTP timeout retries, processes whole multi-million-cell scrolls in seamless overlapping tiles (`0.010 vx` seam consistency), optionally fuses `surface_m7_nnunet` / `surface_recto` neural predictions, and outputs native VC3D `tifxyz`, `.obj`, and VC3D point-collection JSON markers.**
+**SheetSnap v0.3.1 runs entirely on a standard laptop CPU (Intel Core i3, 8 GB RAM, zero GPU required), streams only intersecting OME-Zarr chunks from AWS Open Data (`s3://vesuvius-challenge-open-data`) with automatic HTTP timeout retries and cross-tile LRU chunk reuse, processes whole 22M-cell scrolls in seamless overlapping tiles (`0.010 vx` seam consistency, `2.7 GB` peak RSS), optionally fuses `surface_m7_nnunet` / `surface_recto` neural predictions, and outputs native VC3D `tifxyz`, `.obj`, and VC3D `PointCollections` v1 JSON markers.**
 
 ---
 
 ## Method Overview
 
 1. **Cloud-Native OME-Zarr + Native `tifxyz` & VC3D Integration (`omezarr.py`, `tifxyz_io.py`)**
-   * Reads/writes VC3D `QuadSurface.cpp`-compatible `tifxyz` directories (`x.tif`, `y.tif`, `z.tif` float32, `-1.0f` invalid sentinel, optional `mask.tif`, exact recomputed `bbox` and `area_vx2` in `meta.json`), plus `.obj` export, integer UV sub-grid densification, and **VC3D point-collection JSON** marker export (`--vc3d-points`).
+   * Reads/writes VC3D `QuadSurface.cpp` & `vc_reader`-compatible `tifxyz` directories (`x.tif`, `y.tif`, `z.tif` non-negative float32, `-1.0f` invalid sentinel, single-page or VC3D multi-page/`2×` `mask.tif`, exact recomputed `bbox`, `area_vx2`, and `area` in `meta.json`), plus `.obj` export, integer UV sub-grid densification, and native **VC3D `PointCollections` v1 JSON** marker export (`--vc3d-points`, with `vc_pointcollections_json_version: "1"`, RFC-4122 UUIDs, and collection `tags`).
    * Streams only the 128³/192³ OME-Zarr v2/v3 chunks (uncompressed, gzip, zlib, or blosc-zstd) touched by query coordinates with LRU caching and **3-attempt exponential-backoff retry** on transient HTTP/SSL timeouts (never silently returning zero-filled chunks on network errors, addressing `ScrollPrize/villa#2938`).
 2. **Scale-Matched CT Sheet-Ridge Profile + Air-Valley Crossing Barrier (`ct_profile.py`)**
    * Computes smoothly regularized unit surface normals $\mathbf{n}(u,v)$ and samples CT normal profiles $I(u,v,d)$.
@@ -34,8 +34,8 @@ Directly targeting two explicit bottlenecks from [Vesuvius Challenge 2026 Open P
    * **Physical-Resolution Invariance:** Automatically normalizes anchor, MRF smoothness, max step, and Huber delta to physical micrometers (reference $8.0\,\mu\text{m}$) while keeping `min_winding_separation_vx` in explicit voxel units, working across **2.4 µm** and **8.6–9.4 µm** scans without manual retuning.
    * Refines the discrete lock to sub-voxel precision via parabolic peak interpolation + sparse thin-plate (**biharmonic + membrane**) Huber IRLS weighted by per-vertex SNR confidence.
 4. **Seamless Tiled Whole-Scroll Processing & CT-Guided Biharmonic Inpainting (`tiled.py`, `repair.py`)**
-   * **Tiled Whole-Scroll Execution (`--tile-size`, `--overlap`):** Splits full-scroll `tifxyz` grids into overlapping UV tiles with raised-cosine (Hann) overlap feathering (`0.010 vx` RMSE vs. single-tile solve) and per-tile cache eviction for flat RAM usage on 8 GB machines.
-   * **Hole/Stripe Inpainting & Sheet-Switch Un-Jumping:** Detects both enclosed holes and bounded cross-mesh `-1` stripes (`find_fillable_holes`), builds a $C^1$ biharmonic 3D bridge (`bridge_membrane_weight=0.02`), and locks bridged vertices onto the physical CT / Hybrid neural surface.
+   * **Tiled Whole-Scroll Execution (`--tile-size`, `--overlap`, `--level`, `--voxel-size-um`):** Splits full-scroll `tifxyz` grids into overlapping UV tiles with raised-cosine (Hann) overlap feathering (`0.010 vx` RMSE vs. single-tile solve) and bounded LRU chunk trimming across adjacent tiles for fast streaming and flat RAM usage on 8 GB machines.
+   * **Hole/Stripe Inpainting & Curvature-Safe Tiled Sheet-Switch Un-Jumping:** Vectorized whole-scroll detection (`6.1 s` across `22.02M` cells) of enclosed holes and cross-mesh `-1` stripes (`find_fillable_holes`), per-component/windowed `splu` $C^1$ biharmonic 3D bridging (`2.7 GB` peak RSS across `726k` unknowns), dual-scale curvature-safe tiled sheet-switch excision (including neighbor-free closed-loop un-jumping), and CT / Hybrid neural locking.
 
 ---
 
@@ -205,6 +205,7 @@ sheetsnap snap \
   --surface-pred https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0139/representations/predictions/surfaces/20250728140407-surface-20260413222639-surface-m7-L0-th0.2.zarr \
   --neighbor path/to/w026.tifxyz \
   --tile-size 96 --overlap 16 \
+  --cache-dir chunk_cache \
   --out output/w025_snapped.tifxyz \
   --export-obj output/w025_snapped.obj \
   --vc3d-points output/w025_shifts.vc3d.json \
@@ -217,6 +218,7 @@ sheetsnap inpaint \
   --mesh path/to/20260623143441-on-20260411134726-2.4um.tifxyz \
   --volume https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHercParis4/volumes/20260411134726-2.400um-0.2m-78keV-masked.zarr \
   --max-hole-radius 12 --tile-size 96 --overlap 16 \
+  --cache-dir chunk_cache \
   --out output/repaired.tifxyz \
   --vc3d-points output/repaired_stripes.vc3d.json \
   --compare-fig output/inpaint_comparison.png
@@ -228,6 +230,7 @@ sheetsnap fix-switches \
   --mesh path/to/trace.tifxyz \
   --volume path/to/scroll.zarr \
   --neighbor path/to/adjacent_winding.tifxyz \
+  --voxel-size-um 8.64 --tile-size 96 --overlap 16 \
   --jump-threshold 4.0 \
   --out output/fixed.tifxyz \
   --vc3d-points output/fixed_switches.vc3d.json
@@ -277,8 +280,11 @@ print(res.stats)
 ## Reproducing All Tests & Real-Scroll Benchmarks
 
 ```bash
-# Run full unit, physics, tiled-blending, and steelman-baseline verification suite (9 tests, ~8-20s on CPU)
+# Run full unit, physics, VC3D C++ schema, tiled-LRU, and steelman-baseline suite (12 tests, ~9s on CPU)
 pytest -v
+
+# Run full end-to-end repository, VC3D contract, metric, and live-S3 CLI audit
+python scripts/audit_e2e.py --live-s3
 
 # Reproduce ALL 7 zero-circularity real-scroll benchmarks (Exp 1-7), JSON metrics, and PNG figures
 python scripts/run_all_benchmarks.py

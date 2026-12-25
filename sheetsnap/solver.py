@@ -530,9 +530,16 @@ def snap_surface_global(
 
     out_mesh = mesh.copy()
     disp_xyz = smooth_offsets[..., None] * normals
-    out_mesh.x = np.where(mesh.valid, mesh.x + disp_xyz[..., 0], -1.0).astype(np.float32)
-    out_mesh.y = np.where(mesh.valid, mesh.y + disp_xyz[..., 1], -1.0).astype(np.float32)
-    out_mesh.z = np.where(mesh.valid, mesh.z + disp_xyz[..., 2], -1.0).astype(np.float32)
+    sz, sy, sx = volume.shape
+    eps = 1e-3
+    new_x = np.clip(mesh.x + disp_xyz[..., 0], 0.0, max(0.0, float(sx) - 1.0 - eps))
+    new_y = np.clip(mesh.y + disp_xyz[..., 1], 0.0, max(0.0, float(sy) - 1.0 - eps))
+    new_z = np.clip(mesh.z + disp_xyz[..., 2], 0.0, max(0.0, float(sz) - 1.0 - eps))
+    all_zero = (new_x == 0.0) & (new_y == 0.0) & (new_z == 0.0)
+    new_x = np.where(all_zero, eps, new_x)
+    out_mesh.x = np.where(mesh.valid, new_x, -1.0).astype(np.float32)
+    out_mesh.y = np.where(mesh.valid, new_y, -1.0).astype(np.float32)
+    out_mesh.z = np.where(mesh.valid, new_z, -1.0).astype(np.float32)
     out_mesh.name = f"{mesh.name}_sheetsnap"
     out_mesh.update_metadata()
 

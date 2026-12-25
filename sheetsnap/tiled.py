@@ -119,11 +119,9 @@ def snap_surface_tiled(
 
             sub = mesh.crop(r0, r1, c0, c1)
             if tcfg.evict_cache_between_tiles:
-                volume.max_cache_chunks = tcfg.max_cache_chunks_per_tile
-                volume._cache.clear()
+                volume.trim_cache(tcfg.max_cache_chunks_per_tile)
                 if surface_pred_volume is not None:
-                    surface_pred_volume.max_cache_chunks = tcfg.max_cache_chunks_per_tile
-                    surface_pred_volume._cache.clear()
+                    surface_pred_volume.trim_cache(tcfg.max_cache_chunks_per_tile)
 
             res = snap_surface_global(
                 sub,
@@ -294,11 +292,9 @@ def inpaint_holes_tiled(
                 sub_bridge = bridge.crop(r0, r1, c0, c1)
                 fixed_mask = sub_bridge.valid & (~sub_fill)
                 if tcfg.evict_cache_between_tiles:
-                    volume.max_cache_chunks = tcfg.max_cache_chunks_per_tile
-                    volume._cache.clear()
+                    volume.trim_cache(tcfg.max_cache_chunks_per_tile)
                     if surface_pred_volume is not None:
-                        surface_pred_volume.max_cache_chunks = tcfg.max_cache_chunks_per_tile
-                        surface_pred_volume._cache.clear()
+                        surface_pred_volume.trim_cache(tcfg.max_cache_chunks_per_tile)
 
                 sres = snap_surface_global(
                     sub_bridge,
