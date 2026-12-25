@@ -67,11 +67,12 @@ def _min_conv_quad_1d_batch(cost: np.ndarray, lam: float, max_step_idx: int, jum
 
         out[n, j] = min_i ( cost[n, i] + psi(i - j) )
 
-    where psi(d) = lam * d^2 for |d| <= max_step_idx, and lam * d^2 + jump_penalty for |d| > max_step_idx.
+    where psi(d) = lam * d^2 for |d| <= max_step_idx, and a flat emergency-recovery tail
+    psi(d) = lam * (max_step_idx + 1)^2 + jump_penalty for |d| > max_step_idx.
 
-    Vectorized across N using shifted banded evaluation for small |d| <= max_step_idx (O(N * L * K))
-    combined with exact Felzenszwalb-Huttenlocher parabolic envelope for the jump tail.
-    For typical Vesuvius K = max_step_idx <= 10 and L <= 41, this executes in milliseconds in pure NumPy.
+    Vectorized across N using shifted banded evaluation for |d| <= max_step_idx (O(N * L * K))
+    plus a global-min jump tail in O(N * L). For typical K = max_step_idx <= 10 and L <= 41,
+    this executes in milliseconds in pure NumPy.
     """
     n, L = cost.shape
     out = np.full((n, L), np.inf, dtype=np.float32)
@@ -135,14 +136,12 @@ def solve_mrf_2d_minsum(
 
     for _ in range(max(1, iterations)):
         # 1. Rightward pass: (r, c) -> (r, c+1)
+        # Directional message indexing:
+        #   msg_r[r, c] = incoming message at (r, c) from (r, c-1)
+        #   msg_l[r, c] = incoming message at (r, c) from (r, c+1)
+        #   msg_d[r, c] = incoming message at (r, c) from (r-1, c)
+        #   msg_u[r, c] = incoming message at (r, c) from (r+1, c)
         if w > 1:
-            incoming = u_clean[:, :-1] + msg_r[:, :-1] + msg_u[:, :-1] + msg_d[:, :-1]
-            # Wait: msg_r[:, c] stores incoming message arriving at c from c-1!
-            # Let's keep crystal-clear indexing:
-            #   in_from_left[r, c]  = message arriving at (r, c) from (r, c-1)  [stored in msg_r]
-            #   in_from_right[r, c] = message arriving at (r, c) from (r, c+1)  [stored in msg_l]
-            #   in_from_up[r, c]    = message arriving at (r, c) from (r-1, c)  [stored in msg_d]
-            #   in_from_down[r, c]  = message arriving at (r, c) from (r+1, c)  [stored in msg_u]
             belief_exc_right = u_clean[:, :-1] + msg_r[:, :-1] + msg_d[:, :-1] + msg_u[:, :-1]
             flat = belief_exc_right.reshape(-1, L)
             new_m = _min_conv_quad_1d_batch(flat, lam, max_step_idx, jump_penalty).reshape(h, w - 1, L)

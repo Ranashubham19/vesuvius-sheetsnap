@@ -123,7 +123,7 @@ def find_fillable_holes(valid: np.ndarray, max_hole_radius_cells: int = 12) -> n
 def biharmonic_3d_bridge(
     mesh: TifxyzMesh,
     fill_mask: np.ndarray,
-    membrane_weight: float = 0.25,
+    membrane_weight: float = 0.02,
     biharmonic_weight: float = 1.0,
 ) -> TifxyzMesh:
     """Solve C1-smooth 3D biharmonic + membrane surface interpolation over `fill_mask` cells.

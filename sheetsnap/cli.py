@@ -190,11 +190,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             harm = geometric_harmonic_inpaint(mesh, fill_mask=res.repaired_mask)
             renders = {
                 "Original (with gaps)": render_surface_volume(mesh, vol),
-                "Harmonic (VC3D-style)": render_surface_volume(harm.mesh, vol),
+                "Geometric Harmonic": render_surface_volume(harm.mesh, vol),
                 "SheetSnap (Ours)": render_surface_volume(res.mesh, vol),
             }
             ct_slice, bounds, z_s, contours = extract_xy_cross_section(
-                {"Original": mesh, "Harmonic (VC3D-style)": harm.mesh, "SheetSnap (Ours)": res.mesh},
+                {"Original": mesh, "Geometric Harmonic": harm.mesh, "SheetSnap (Ours)": res.mesh},
                 vol,
             )
             save_snapping_comparison_figure(

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vesuvius-sheetsnap"
-version = "0.2.0"
+version = "0.3.0"
 description = "CPU-only CT-guided & Hybrid Neural global non-crossing surface snapping, tiled whole-scroll processing, sheet-switch correction, and biharmonic hole/stripe inpainting for Vesuvius Challenge tifxyz meshes and OME-Zarr volumes."
 readme = "README.md"
 license = "MIT"
@@ -17,6 +17,7 @@ dependencies = [
     "Pillow>=10.0",
     "matplotlib>=3.7",
     "zarr>=2.16",
+    "numcodecs>=0.12",
 ]
 
 [project.optional-dependencies]

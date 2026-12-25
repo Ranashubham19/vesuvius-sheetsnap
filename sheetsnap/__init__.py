@@ -40,4 +40,4 @@ __all__ = [
     "compute_surface_ct_alignment",
     "extract_xy_cross_section",
 ]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

@@ -311,7 +311,7 @@ def fetch_s3_tifxyz(
         local_file = dest / fname
         if force or not local_file.exists():
             url = f"{bucket_url.rstrip('/')}/{prefix}/{fname}"
-            req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.1"})
+            req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.3"})
             with urllib.request.urlopen(req, timeout=60) as resp:
                 local_file.write_bytes(resp.read())
 
@@ -320,7 +320,7 @@ def fetch_s3_tifxyz(
     if force or not mask_file.exists():
         try:
             url = f"{bucket_url.rstrip('/')}/{prefix}/mask.tif"
-            req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.1"})
+            req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.3"})
             with urllib.request.urlopen(req, timeout=20) as resp:
                 mask_file.write_bytes(resp.read())
         except Exception:

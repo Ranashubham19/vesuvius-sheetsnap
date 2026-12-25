@@ -7,7 +7,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sheetsnap.baselines import geometric_harmonic_inpaint, local_peak_snap
+from sheetsnap.baselines import (
+    geometric_dist_straight_inpaint,
+    geometric_harmonic_inpaint,
+    local_peak_snap,
+    local_peak_snap_smoothed,
+)
 from sheetsnap.ct_profile import SheetProfileConfig
 from sheetsnap.omezarr import OmeZarrVolume
 from sheetsnap.repair import RepairConfig, detect_and_fix_sheet_switches, find_fillable_holes, inpaint_holes_ct_guided
@@ -399,5 +404,40 @@ def test_tiled_inpaint_and_vc3d_points_export(tmp_path: Path) -> None:
     doc = json.loads(pts_path.read_text(encoding="utf-8"))
     assert doc["collections"]["0"]["name"] == "test_holes"
     assert len(doc["collections"]["0"]["points"]) == 49
+
+
+def test_steelman_baselines_dist_straight_and_smoothed_peak(tmp_path: Path) -> None:
+    """Verify faithful Python DistLoss+StraightLoss geometric port and smoothed local peak baseline run cleanly."""
+    vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=False)
+
+    # 1. Test DistLoss+StraightLoss on a curved 6-column stripe vs SheetSnap CT-guided (cropped for fast CI)
+    sub_gt = gt.crop(4, 18, 8, 28)
+    striped = sub_gt.copy()
+    striped.valid[:, 7:13] = False
+    striped.x[:, 7:13] = striped.y[:, 7:13] = striped.z[:, 7:13] = -1.0
+    m = find_fillable_holes(striped.valid, max_hole_radius_cells=8)
+
+    ds_res = geometric_dist_straight_inpaint(striped, fill_mask=m, max_nfev=25)
+    assert ds_res.stats["cost_final"] <= ds_res.stats["cost_init"]
+    ct_res = inpaint_holes_ct_guided(
+        striped,
+        vol,
+        config=RepairConfig(
+            max_hole_radius_cells=8,
+            snap_config=SnapConfig(profile=SheetProfileConfig(search_radius_vx=10.0, step_vx=0.5)),
+        ),
+        fill_mask=m,
+        neighbor_meshes=[outer_nbr],
+    )
+    ds_rad = np.abs(np.sqrt((ds_res.mesh.x[m] - 64.0) ** 2 + (ds_res.mesh.y[m] - 64.0) ** 2)
+                    - np.sqrt((sub_gt.x[m] - 64.0) ** 2 + (sub_gt.y[m] - 64.0) ** 2))
+    ct_rad = np.abs(np.sqrt((ct_res.mesh.x[m] - 64.0) ** 2 + (ct_res.mesh.y[m] - 64.0) ** 2)
+                    - np.sqrt((sub_gt.x[m] - 64.0) ** 2 + (sub_gt.y[m] - 64.0) ** 2))
+    assert float(np.sqrt(np.mean(ct_rad**2))) < float(np.sqrt(np.mean(ds_rad**2)))
+
+    # 2. Test smoothed local peak baseline executes cleanly
+    sm_peak = local_peak_snap_smoothed(gt, vol, search_radius_vx=5.0, step_vx=0.5)
+    assert sm_peak.mesh.shape == gt.shape
+
 
 

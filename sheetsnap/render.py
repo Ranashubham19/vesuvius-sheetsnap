@@ -1,4 +1,4 @@
-"""VC3D-style surface volume rendering, XY CT cross-section overlays, quantitative metrics, and comparison figures."""
+"""1-voxel/px surface volume rendering, XY CT cross-section overlays, quantitative metrics, and comparison figures."""
 
 from __future__ import annotations
 
@@ -301,9 +301,14 @@ def save_snapping_comparison_figure(
     palette = {
         "Original": ("#4da6ff", 2.0, 0.85),
         "Perturbed Input": ("#ff9933", 2.0, 0.85),
+        "Local Peak (raw)": ("#ff4444", 1.8, 0.85),
         "Local Peak Snap": ("#ff4444", 1.8, 0.85),
-        "Harmonic (VC3D-style)": ("#ffcc00", 2.0, 0.90),
+        "Local Peak (smoothed)": ("#ff9933", 2.0, 0.85),
+        "Geometric Harmonic": ("#ffcc00", 2.0, 0.90),
+        "Geometric Dist+Straight": ("#ff8800", 2.0, 0.90),
+        "SheetSnap (CT-only)": ("#ff5566", 2.0, 0.85),
         "SheetSnap (Ours)": ("#00ff88", 2.4, 0.95),
+        "SheetSnap Hybrid (CT+m7)": ("#00ff88", 2.4, 0.95),
         "Ground Truth": ("#ffffff", 1.6, 0.70),
     }
     default_colors = ["#4da6ff", "#ff4444", "#00ff88", "#ffcc00", "#ff66cc"]
