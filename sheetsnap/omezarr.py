@@ -47,17 +47,31 @@ class OmeZarrVolume:
 
         self._load_metadata(voxel_size_um)
 
-    def _read_bytes(self, rel_path: str, timeout: int = 30) -> Optional[bytes]:
+    def _read_bytes(self, rel_path: str, timeout: int = 30, retries: int = 3) -> Optional[bytes]:
         if self.is_remote:
+            import time
+
             url = f"{self.source}/{rel_path.lstrip('/')}"
-            req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.1"})
-            try:
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
-                    return resp.read()
-            except urllib.error.HTTPError as exc:
-                if exc.code in (403, 404):
-                    return None
-                raise
+            last_err: Optional[Exception] = None
+            for attempt in range(max(1, retries)):
+                req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.2"})
+                try:
+                    with urllib.request.urlopen(req, timeout=timeout) as resp:
+                        return resp.read()
+                except urllib.error.HTTPError as exc:
+                    if exc.code in (403, 404):
+                        return None
+                    if exc.code >= 500 or exc.code == 429:
+                        last_err = exc
+                    else:
+                        raise
+                except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                    last_err = exc
+                if attempt + 1 < retries:
+                    time.sleep(0.5 * (2 ** attempt))
+            if last_err is not None:
+                raise last_err
+            return None
         p = Path(self.source) / rel_path
         return p.read_bytes() if p.exists() else None
 

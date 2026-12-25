@@ -12,7 +12,8 @@ from sheetsnap.ct_profile import SheetProfileConfig
 from sheetsnap.omezarr import OmeZarrVolume
 from sheetsnap.repair import RepairConfig, detect_and_fix_sheet_switches, find_fillable_holes, inpaint_holes_ct_guided
 from sheetsnap.solver import SnapConfig, snap_surface_global
-from sheetsnap.tifxyz_io import TifxyzMesh, export_obj, read_tifxyz, write_tifxyz
+from sheetsnap.tifxyz_io import TifxyzMesh, export_obj, export_vc3d_points_json, read_tifxyz, write_tifxyz
+from sheetsnap.tiled import TileConfig, inpaint_holes_tiled, snap_surface_tiled
 
 
 def _make_synthetic_zarr_scroll(
@@ -280,4 +281,123 @@ def test_resolution_invariance_at_2um(tmp_path: Path) -> None:
     err = np.linalg.norm(res.mesh.xyz - gt.xyz, axis=-1)
     rmse = float(np.sqrt(np.mean(err**2)))
     assert rmse < 0.85, f"Expected resolution-invariant 2.4 um recovery < 0.85 vx, got {rmse:.3f}"
+
+
+def test_tiled_snapping_seamless_agreement(tmp_path: Path) -> None:
+    """Verify multi-tile raised-cosine snapping matches single-tile accuracy without seam artifacts."""
+    vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=True)
+    cx, cy = 64.0, 64.0
+    dx, dy = gt.x - cx, gt.y - cy
+    r_gt = np.sqrt(dx**2 + dy**2)
+    ux, uy = dx / r_gt, dy / r_gt
+
+    pert = gt.copy()
+    pert.x = (gt.x + 1.8 * ux).astype(np.float32)
+    pert.y = (gt.y + 1.8 * uy).astype(np.float32)
+
+    cfg = SnapConfig(profile=SheetProfileConfig(search_radius_vx=10.0, step_vx=0.5))
+    single = snap_surface_global(pert, vol, config=cfg, neighbor_meshes=[outer_nbr])
+    tiled = snap_surface_tiled(
+        pert,
+        vol,
+        config=cfg,
+        tile_config=TileConfig(tile_size=14, overlap=6),
+        neighbor_meshes=[outer_nbr],
+    )
+
+    assert tiled.stats["tiles_processed"] >= 6
+    tiled_rmse = float(np.sqrt(np.mean(np.linalg.norm(tiled.mesh.xyz - gt.xyz, axis=-1) ** 2)))
+    diff_between = float(np.sqrt(np.mean(np.linalg.norm(tiled.mesh.xyz - single.mesh.xyz, axis=-1) ** 2)))
+    assert tiled_rmse < 0.75, f"Expected tiled RMSE < 0.75 vx, got {tiled_rmse:.3f}"
+    assert diff_between < 0.35, f"Expected tiled vs single-tile agreement < 0.35 vx, got {diff_between:.3f}"
+
+
+def test_hybrid_ct_plus_neural_pred_fusion(tmp_path: Path) -> None:
+    """Verify fusing an aligned neural surface-prediction Zarr locks onto true sheet even in foggy low-SNR CT."""
+    vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=False)
+
+    # Create a neural surface-prediction Zarr peaking sharply (255) on the true target sheet
+    pred_dir = tmp_path / "pred-8.0um.zarr"
+    (pred_dir / "0").mkdir(parents=True)
+    sz, sy, sx = 96, 128, 128
+    zz, yy, xx = np.meshgrid(
+        np.arange(sz, dtype=np.float32),
+        np.arange(sy, dtype=np.float32),
+        np.arange(sx, dtype=np.float32),
+        indexing="ij",
+    )
+    r_grid = np.sqrt((xx - 64.0) ** 2 + (yy - 64.0) ** 2)
+    r_true = 36.0 + 1.5 * np.sin(zz / 10.0)
+    pred_arr = np.clip(255.0 * np.exp(-0.5 * ((r_grid - r_true) / 1.4) ** 2), 0, 255).astype(np.uint8)
+
+    ch = 64
+    meta = {
+        "shape": [sz, sy, sx],
+        "chunks": [ch, ch, ch],
+        "dtype": "|u1",
+        "fill_value": 0,
+        "order": "C",
+        "filters": None,
+        "dimension_separator": "/",
+        "compressor": None,
+        "zarr_format": 2,
+    }
+    (pred_dir / "0" / ".zarray").write_text(json.dumps(meta), encoding="utf-8")
+    for cz in range(2):
+        for cy_i in range(2):
+            for cx_i in range(2):
+                block = np.zeros((ch, ch, ch), dtype=np.uint8)
+                sub = pred_arr[cz * ch : (cz + 1) * ch, cy_i * ch : (cy_i + 1) * ch, cx_i * ch : (cx_i + 1) * ch]
+                block[: sub.shape[0], : sub.shape[1], : sub.shape[2]] = sub
+                p = pred_dir / "0" / str(cz) / str(cy_i) / str(cx_i)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(block.tobytes(order="C"))
+
+    pred_vol = OmeZarrVolume(pred_dir)
+
+    cx, cy = 64.0, 64.0
+    dx, dy = gt.x - cx, gt.y - cy
+    r_gt = np.sqrt(dx**2 + dy**2)
+    ux, uy = dx / r_gt, dy / r_gt
+    pert = gt.copy()
+    pert.x = (gt.x - 2.5 * ux).astype(np.float32)
+    pert.y = (gt.y - 2.5 * uy).astype(np.float32)
+
+    cfg = SnapConfig(profile=SheetProfileConfig(search_radius_vx=10.0, step_vx=0.5), surface_pred_weight=0.6)
+    res = snap_surface_global(pert, vol, config=cfg, neighbor_meshes=[outer_nbr], surface_pred_volume=pred_vol)
+    assert res.stats["used_neural_pred"] is True
+    rmse = float(np.sqrt(np.mean(np.linalg.norm(res.mesh.xyz - gt.xyz, axis=-1) ** 2)))
+    assert rmse < 0.50, f"Expected hybrid CT+neural RMSE < 0.50 vx, got {rmse:.3f}"
+
+
+def test_tiled_inpaint_and_vc3d_points_export(tmp_path: Path) -> None:
+    """Verify tiled hole inpainting across multiple tiles and VC3D point-collection JSON schema."""
+    vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=False)
+    holed = gt.copy()
+    holed.valid[8:15, 14:21] = False
+    holed.x[8:15, 14:21] = holed.y[8:15, 14:21] = holed.z[8:15, 14:21] = -1.0
+
+    res = inpaint_holes_tiled(
+        holed,
+        vol,
+        config=RepairConfig(
+            max_hole_radius_cells=8,
+            snap_config=SnapConfig(profile=SheetProfileConfig(search_radius_vx=10.0, step_vx=0.5)),
+        ),
+        tile_config=TileConfig(tile_size=16, overlap=6),
+        neighbor_meshes=[outer_nbr],
+    )
+    assert res.stats["repaired_cells"] == 49
+    assert res.stats["tiles_repaired"] >= 2
+    rad_err = np.abs(
+        np.sqrt((res.mesh.x[res.repaired_mask] - 64.0) ** 2 + (res.mesh.y[res.repaired_mask] - 64.0) ** 2)
+        - np.sqrt((gt.x[res.repaired_mask] - 64.0) ** 2 + (gt.y[res.repaired_mask] - 64.0) ** 2)
+    )
+    assert float(np.sqrt(np.mean(rad_err**2))) < 0.30
+
+    pts_path = export_vc3d_points_json(res.mesh.xyz[res.repaired_mask], tmp_path / "markers.json", collection_name="test_holes")
+    doc = json.loads(pts_path.read_text(encoding="utf-8"))
+    assert doc["collections"]["0"]["name"] == "test_holes"
+    assert len(doc["collections"]["0"]["points"]) == 49
+
 

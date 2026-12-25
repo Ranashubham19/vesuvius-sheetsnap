@@ -256,6 +256,7 @@ def inpaint_holes_ct_guided(
     config: Optional[RepairConfig] = None,
     fill_mask: Optional[np.ndarray] = None,
     neighbor_meshes: Optional[Sequence[TifxyzMesh]] = None,
+    surface_pred_volume: Optional[OmeZarrVolume] = None,
     snap_whole_mesh: bool = False,
 ) -> RepairResult:
     """Inpaint invalid holes/stripes via C1 biharmonic bridging followed by CT-guided global MRF snapping."""
@@ -294,7 +295,13 @@ def inpaint_holes_ct_guided(
         )
 
     if snap_whole_mesh:
-        snap_res = snap_surface_global(bridge, volume, config=cfg.snap_config, neighbor_meshes=neighbor_meshes)
+        snap_res = snap_surface_global(
+            bridge,
+            volume,
+            config=cfg.snap_config,
+            neighbor_meshes=neighbor_meshes,
+            surface_pred_volume=surface_pred_volume,
+        )
         out_mesh = snap_res.mesh
     else:
         # Restrict CT snapping to a tight ROI around the filled holes while anchoring the valid boundary ring
@@ -313,6 +320,7 @@ def inpaint_holes_ct_guided(
             neighbor_meshes=neighbor_meshes,
             fixed_mask=fixed_mask,
             fixed_offsets=np.zeros(sub_bridge.shape, dtype=np.float64),
+            surface_pred_volume=surface_pred_volume,
         )
         out_mesh = bridge.copy()
         out_mesh.x[r0:r1, c0:c1] = np.where(sub_fill, snap_res.mesh.x, out_mesh.x[r0:r1, c0:c1])
@@ -406,6 +414,7 @@ def detect_and_fix_sheet_switches(
     volume: OmeZarrVolume,
     config: Optional[RepairConfig] = None,
     neighbor_meshes: Optional[Sequence[TifxyzMesh]] = None,
+    surface_pred_volume: Optional[OmeZarrVolume] = None,
 ) -> RepairResult:
     """Detect sheet-switch / collision patches, excise them, and re-bridge + CT-snap onto the continuous sheet."""
     cfg = config or RepairConfig()
@@ -452,6 +461,7 @@ def detect_and_fix_sheet_switches(
         config=cfg,
         fill_mask=clean_excise,
         neighbor_meshes=neighbor_meshes,
+        surface_pred_volume=surface_pred_volume,
         snap_whole_mesh=False,
     )
     res.stats["suspect_components"] = kept

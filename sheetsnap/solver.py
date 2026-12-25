@@ -41,6 +41,8 @@ class SnapConfig:
     max_displacement_vx: Optional[float] = None
     # Automatically normalize voxel-unit penalties to physical micrometers (reference = 8.0 um)
     resolution_invariant: bool = True
+    # Blend weight for optional neural surface-prediction volume (e.g. surface_m7 / surface_recto Zarr)
+    surface_pred_weight: float = 0.55
 
     def __post_init__(self) -> None:
         if self.profile is None:
@@ -404,6 +406,7 @@ def snap_surface_global(
     neighbor_meshes: Optional[Sequence[TifxyzMesh]] = None,
     fixed_mask: Optional[np.ndarray] = None,
     fixed_offsets: Optional[np.ndarray] = None,
+    surface_pred_volume: Optional[OmeZarrVolume] = None,
 ) -> SnapResult:
     """Snap a tifxyz surface mesh onto the continuous CT papyrus sheet via Global 2D MRF + Biharmonic IRLS.
 
@@ -414,6 +417,8 @@ def snap_surface_global(
         neighbor_meshes: Optional adjacent winding meshes (e.g. wNNN-1, wNNN+1) to enforce non-crossing.
         fixed_mask: Optional bool (H, W) mask of vertices whose displacement should stay anchored (used by inpainting).
         fixed_offsets: Optional float (H, W) displacements for fixed_mask vertices (defaults to 0).
+        surface_pred_volume: Optional neural surface-prediction OME-Zarr (e.g., surface_m7_nnunet or
+            surface_recto_3dunet) fused into the unary sheet-ridge score alongside raw CT.
     """
     t0 = time.perf_counter()
     cfg = config or SnapConfig()
@@ -435,6 +440,34 @@ def snap_surface_global(
         voxel_size_um=volume.voxel_size_um,
         config=pcfg,
     )
+
+    used_neural_pred = False
+    if surface_pred_volume is not None and cfg.surface_pred_weight > 0.0:
+        from scipy.ndimage import gaussian_filter1d
+
+        _, pred_profiles = extract_ct_profiles(
+            mesh,
+            surface_pred_volume,
+            normals,
+            n_valid,
+            search_radius_vx=pcfg.search_radius_vx,
+            step_vx=pcfg.step_vx,
+        )
+        # Normalize neural probability volume (typically uint8 0..255 or float 0..1) to [0, 1]
+        p_max = float(np.max(pred_profiles[n_valid])) if np.any(n_valid) else 0.0
+        if p_max > 1e-4:
+            p_norm = pred_profiles.astype(np.float32) / (255.0 if p_max > 1.5 else 1.0)
+            p_sm = gaussian_filter1d(p_norm, sigma=1.0, axis=-1, mode="nearest")
+            # Zero-centered standardized neural response matched to CT ridge amplitude
+            p_centered = (p_sm - np.mean(p_sm, axis=-1, keepdims=True)) * 3.0
+            w_nn = float(np.clip(cfg.surface_pred_weight, 0.0, 1.0))
+            response = (1.0 - w_nn) * response + w_nn * p_centered
+            # Boost confidence in compressed/foggy CT regions where neural surface prediction is strong
+            nn_peak = np.max(p_sm, axis=-1)
+            confidence = np.where(n_valid, np.clip(np.maximum(confidence, 0.85 * nn_peak), 0.05, 1.0), 0.0).astype(
+                np.float32
+            )
+            used_neural_pred = True
 
     # Physical-resolution normalization so identical physical (um) drifts carry identical energy
     # across 1.1 um, 2.4 um, 7.91 um, and 9.36 um synchrotron scans (reference: 8.0 um).
@@ -513,6 +546,7 @@ def snap_surface_global(
         "p95_abs_disp_vx": float(np.percentile(abs_d, 95)),
         "max_abs_disp_vx": float(np.max(abs_d)),
         "mean_confidence": float(np.mean(confidence[n_valid])) if np.any(n_valid) else 0.0,
+        "used_neural_pred": bool(used_neural_pred),
         "chunks_fetched": int(volume.chunks_fetched),
         "runtime_sec": float(dt),
     }

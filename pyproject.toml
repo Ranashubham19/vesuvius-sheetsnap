@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vesuvius-sheetsnap"
-version = "0.1.0"
-description = "CPU-only CT-guided global non-crossing surface snapping, sheet-switch correction, and biharmonic hole/stripe inpainting for Vesuvius Challenge tifxyz meshes and OME-Zarr volumes."
+version = "0.2.0"
+description = "CPU-only CT-guided & Hybrid Neural global non-crossing surface snapping, tiled whole-scroll processing, sheet-switch correction, and biharmonic hole/stripe inpainting for Vesuvius Challenge tifxyz meshes and OME-Zarr volumes."
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Shubham Rana" }]

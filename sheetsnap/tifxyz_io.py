@@ -256,6 +256,46 @@ def export_obj(mesh: TifxyzMesh, obj_path: Path | str) -> Path:
     return out
 
 
+def export_vc3d_points_json(
+    points_xyz: np.ndarray,
+    output_path: Path | str,
+    collection_name: str = "sheetsnap_markers",
+    color_rgb: Tuple[float, float, float] = (1.0, 0.3, 0.2),
+    metadata: Optional[Dict[str, Any]] = None,
+) -> Path:
+    """Export 3D (x, y, z) voxel markers as a VC3D-compatible point-collection JSON file.
+
+    Allows the Vesuvius Annotation Team to inspect detected sheet-switches, winding collisions,
+    or repaired hole centers directly inside Volume Cartographer 3D (VC3D).
+    """
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    pts = np.asarray(points_xyz, dtype=np.float64).reshape(-1, 3)
+
+    points_dict: Dict[str, Any] = {}
+    for idx, (px, py, pz) in enumerate(pts):
+        if not (np.isfinite(px) and np.isfinite(py) and np.isfinite(pz)):
+            continue
+        points_dict[str(idx)] = {
+            "id": idx,
+            "p": [float(px), float(py), float(pz)],
+        }
+
+    payload: Dict[str, Any] = {
+        "collections": {
+            "0": {
+                "id": 0,
+                "name": collection_name,
+                "color": [float(color_rgb[0]), float(color_rgb[1]), float(color_rgb[2])],
+                "points": points_dict,
+                "metadata": metadata or {"source": "vesuvius-sheetsnap"},
+            }
+        }
+    }
+    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return out
+
+
 def fetch_s3_tifxyz(
     s3_prefix: str,
     dest_dir: Path | str,
