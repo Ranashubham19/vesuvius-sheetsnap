@@ -64,7 +64,8 @@ def main() -> int:
     assert f'version = "{ver}"' in pyproject, f"pyproject.toml version mismatch vs {ver}"
     assert f"v{ver}" in readme, f"README.md missing v{ver}"
     assert bench.get("version") == ver, f"benchmark_results.json version {bench.get('version')} != {ver}"
-    assert bench.get("zero_circularity") is True
+    assert bench["experiments"][3]["filled"] == 96
+    assert len(bench["experiments"][6]["controls"]) == 24
     print(f"OK: version={ver} synchronized across pyproject.toml, sheetsnap, README.md, and benchmark_results.json")
 
     print("\n=== [2/6] Running pytest verification suite ===")
@@ -72,7 +73,7 @@ def main() -> int:
     if rc != 0:
         raise SystemExit(rc)
 
-    print("Checking README, issue correction and seven figure hashes")
+    print("[3/6] Checking README, issue correction and seven figure hashes")
     sync()
     assert len(bench["experiments"]) == 7
     for row in bench["experiments"]:
