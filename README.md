@@ -32,7 +32,7 @@ python scripts/check_whole.py data_cache/meshes/paris4 geometry-check.tifxyz
 python scripts/check_source.py geometry-check.tifxyz
 ```
 
-The replay replaces the figures and numeric snapshot in the checkout. Run it on a clean branch. The comparison uses the Git HEAD snapshot. Check the differences before running `python scripts/report.py --write` to update the tables, figure hashes and #2923 text. Individual run timings and the two small output surfaces with markers and the local geometry baseline are generated locally under `docs/outputs/` during replay. Source paths are in `docs/inputs.json`. Set `SHEETSNAP_CACHE` to use another benchmark cache. For fresh source data use a new cache directory.
+See [the CI CPU settings](docs/verification.md#cpu-settings-for-the-seven-experiment-replay) before replaying the iterative baseline on a different CPU. The replay replaces the figures and numeric snapshot in the checkout. Run it on a clean branch. The comparison uses the Git HEAD snapshot. Check the differences before running `python scripts/report.py --write` to update the tables, figure hashes and #2923 text. Individual run timings and the two small output surfaces with markers and the local geometry baseline are generated locally under `docs/outputs/` during replay. Source paths are in `docs/inputs.json`. Set `SHEETSNAP_CACHE` to use another benchmark cache. For fresh source data use a new cache directory.
 
 ## Test branch · Optional stripe review
 
@@ -42,6 +42,8 @@ This checkout adds a review filter to the v0.5.0 baseline. For a native mesh wit
 sheetsnap inpaint --mesh data_cache/meshes/paris4 --stripe-width 8 \
   --geometry-only --guard-stripes --out guarded.tifxyz
 ```
+
+After the whole-grid and source checks above, run `python scripts/check_stripe_review.py geometry-check.tifxyz guarded.tifxyz` to verify the exported coverage, retained coordinates, CSV and errors against the mapped June parent.
 
 The [filter](sheetsnap/stripe_guard.py) screens the geometric proposals after fitting. It takes no reference coordinates, CT, model scores or external list of rejected rows. It leaves an entire gap row open if any check fails and writes the reasons in `guarded.tifxyz/stripe_review.csv`. Rows and start columns are zero-based in the selected crop, and end columns are exclusive. Markers contain only retained proposals. Since the filter runs after fitting, rejected rows can still influence neighboring proposals.
 

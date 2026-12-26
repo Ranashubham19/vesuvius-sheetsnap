@@ -102,3 +102,22 @@ def test_guard_requires_native_stripes():
                 "unused2",
             ]
         )
+
+
+def test_review_csv_rejects_duplicate_and_negative_rows(monkeypatch, tmp_path):
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    from check_stripe_review import review_mask
+
+    target = np.zeros((3, 14), bool)
+    target[:, 3:11] = True
+    header = "uv_row,start_column,end_column_exclusive,reasons\n"
+    entry = "1,3,11,step\n"
+    path = tmp_path / "stripe_review.csv"
+    path.write_text(header + entry, encoding="utf-8")
+    seen = review_mask(path, target, [3])
+    assert seen.sum() == 8 and seen[1, 3:11].all()
+    for bad in (entry + entry, "-1,3,11,turn\n", "1,3,11,\n", "1,3,10,span\n"):
+        path.write_text(header + bad, encoding="utf-8")
+        with pytest.raises(ValueError, match="Invalid or duplicate"):
+            review_mask(path, target, [3])

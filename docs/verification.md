@@ -11,6 +11,17 @@ The sub-grid spacing is in voxels of the selected level-0 scan. Published surfac
 * Native integration checks use Villa commit 54e1f07ad8097953035351f4b1db834ee1d59c99. They cover the metadata parser, point collections and inpaint routine. TIFF pixels are tested with Python fixtures. The full Villa application and interactive mask editor have not been tested.
 * The Linux whole-grid run uses a 2-core quota and an 8 GiB memory limit. The process peak comes from getrusage. Reported wall time includes both detectors and output verification. Host speed and cache state affect timing.
 
+## CPU settings for the seven-experiment replay
+
+The Linux x86-64 replay in CI uses Python 3.12 and the constrained wheels. For an AVX-capable host with these wheels, run the following **before** starting the benchmark process to match the CI math kernels.
+
+```bash
+export OPENBLAS_CORETYPE=Sandybridge
+export NPY_DISABLE_CPU_FEATURES=AVX512_SPR,AVX512_ICL,X86_V4
+```
+
+[An unpinned run](https://github.com/Ranashubham19/vesuvius-sheetsnap/actions/runs/51968908660) failed on the Experiment 7 Dist+Straight vertex CT P10. I reproduced 33.177429 versus the recorded 33.176937 on the same cached data by varying CPU dispatch. Both solves converged after 234 evaluations. The second of the two CT samples interpolated for P10 moved by one float32 step in Y (0.000977 voxels). In a separate kernel configuration even the median changed from 68.330 to 68.336. Use the full-precision comparison. The committed measurements and comparison tolerances are unchanged. The package test matrix uses default CPU dispatch.
+
 ## Additional evaluations
 
 The [comparison instructions](evaluation/README.md) cover the pinned Villa PR, the score projection and the labeled SwitchBench diagnostic. The package tests check their saved totals. Reproducing the measurements requires the external code and data listed there.
