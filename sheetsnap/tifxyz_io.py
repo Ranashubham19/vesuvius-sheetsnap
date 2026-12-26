@@ -207,20 +207,28 @@ def _valid_coordinates(x, y, z):
     return np.isfinite(x) & np.isfinite(y) & np.isfinite(z) & (x >= 0) & (y >= 0) & (z >= 0)
 
 
+def _read_page(path, page, index):
+    """Read pixels without requiring imagecodecs for Villa's LZW masks and XYZ planes."""
+    if page.compression != tifffile.COMPRESSION.LZW:
+        return page.asarray()
+    from PIL import Image
+    # Pillow uses libtiff for LZW. Refuse implicit photometric conversions.
+    with Image.open(path) as img:
+        img.seek(index)
+        if page.photometric not in (tifffile.PHOTOMETRIC.MINISBLACK, tifffile.PHOTOMETRIC.RGB):
+            raise ValueError(f"Unsupported LZW photometric interpretation in {path}")
+        pixels = np.array(img)
+    if pixels.shape != page.shape or pixels.dtype != page.dtype:
+        raise ValueError(f"LZW decoder changed pixel shape or data type in {path}")
+    return pixels
+
+
 def _read_plane(path):
     """Decode a single scalar plane, including the LZW public normalized intermediates."""
     with tifffile.TiffFile(path) as tif:
         if len(tif.pages) != 1 or len(tif.pages[0].shape) != 2:
             raise ValueError(f"Expected a single grayscale coordinate plane in {path}")
-        page = tif.pages[0]
-        if page.compression != tifffile.COMPRESSION.LZW:
-            return page.asarray().astype(np.float32, copy=False)
-        # Pillow bundles libtiff. Avoid requiring the optional imagecodecs package.
-        from PIL import Image
-        with Image.open(path) as img:
-            if img.mode != "F" or img.size[::-1] != page.shape:
-                raise ValueError(f"Expected float32 LZW coordinates in {path}")
-            return np.array(img, dtype=np.float32)
+        return _read_page(path, tif.pages[0], 0).astype(np.float32, copy=False)
 
 
 def read_tifxyz(path: Path | str, use_mask: bool = True) -> TifxyzMesh:
@@ -245,7 +253,7 @@ def read_tifxyz(path: Path | str, use_mask: bool = True) -> TifxyzMesh:
     mask_path = root / "mask.tif"
     if use_mask and mask_path.exists():
         with tifffile.TiffFile(mask_path) as tf:
-            mesh.mask_pages = tuple(page.asarray() for page in tf.pages)
+            mesh.mask_pages = tuple(_read_page(mask_path, page, i) for i, page in enumerate(tf.pages))
         mask = mesh.mask_pages[0]
         h, w = mesh.shape
         if mask.ndim != 2 or mask.shape[0] % h or mask.shape[1] % w or mask.dtype != np.uint8:

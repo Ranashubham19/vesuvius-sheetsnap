@@ -249,3 +249,21 @@ def test_failed_write_does_not_publish_partial_mesh(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         write_tifxyz(plane(), tmp_path/"new")
     assert not (tmp_path/"new").exists()
+
+
+def test_lzw_multipage_mask_preserves_hidden_points(tmp_path):
+    from PIL import Image
+    mesh = plane()
+    folder = write_tifxyz(mesh, tmp_path/"input")
+    mask = np.full(tuple(2*n for n in mesh.shape), 255, dtype="u1")
+    mask[5, 7] = 0
+    other = np.zeros_like(mask)
+    Image.fromarray(mask).save(folder/"mask.tif", compression="tiff_lzw",
+                               save_all=True, append_images=[Image.fromarray(other)])
+    loaded = read_tifxyz(folder)
+    assert loaded.valid.sum() == mesh.valid.size - 1
+    assert not loaded.valid[2, 3]
+    out = write_tifxyz(loaded, tmp_path/"output")
+    reread = read_tifxyz(out)
+    np.testing.assert_array_equal(reread.mask_pages, (mask, other))
+    np.testing.assert_array_equal(read_tifxyz(out, use_mask=False).xyz, mesh.xyz)
