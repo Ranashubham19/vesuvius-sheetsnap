@@ -19,7 +19,7 @@ from .tifxyz_io import TifxyzMesh
 
 @dataclass
 class SnapConfig:
-    """Parameters controlling global MRF sheet locking, soft winding barriers, and sub-voxel IRLS."""
+    """Parameters controlling loopy MRF refinement, soft winding barriers, and sub-voxel IRLS."""
 
     profile: SheetProfileConfig = None  # initialized in __post_init__
     # Unary anchor prior preventing drift when signal is ambiguous
@@ -479,7 +479,7 @@ def snap_surface_global(
             )
             used_neural_pred = True
 
-    # Physical-resolution normalization so identical physical (um) drifts carry identical energy
+    # Heuristic scaling for changes in physical voxel size, limited by clipping
     # across 1.1 um, 2.4 um, 7.91 um, and 9.36 um synchrotron scans (reference: 8.0 um).
     # Keep min_winding_separation_vx in explicit user-specified voxel units.
     res_scale = float(np.clip(8.0 / max(volume.voxel_size_um, 1.0), 0.5, 4.0)) if cfg.resolution_invariant else 1.0

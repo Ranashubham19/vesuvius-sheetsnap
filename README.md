@@ -4,7 +4,7 @@ CPU tools for inspecting and repairing existing Vesuvius Challenge `tifxyz` surf
 
 **Use a geometry-only bridge as the first comparison for the PHercParis4 stripes.** Nearby holdouts favor it over CT refinement on recovery of published coordinates. CT refinement makes those patches brighter. Whether a brighter patch follows the intended winding requires independent inspection.
 
-[Measurements](docs/benchmark_results.json) · [Inputs](docs/inputs.json) · [#2923 correction text](docs/issue-2923.md) · [Whole-grid geometry run](docs/whole_geometry.json) · [License](LICENSE)
+[Measurements](docs/benchmark_results.json) · [Inputs](docs/inputs.json) · [#2923 correction text](docs/issue-2923.md) · [Whole-grid geometry run](docs/whole_geometry.json) · [Source comparison](docs/source_comparison.json) · [License](LICENSE)
 
 ## Reproduce
 
@@ -25,10 +25,12 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 python scripts/audit_e2e.py --live-s3
 python scripts/run_all_benchmarks.py
 python scripts/compare_replay.py
+python scripts/check_example.py
 python scripts/check_whole.py data_cache/meshes/paris4 geometry-check.tifxyz
+python scripts/check_source.py geometry-check.tifxyz
 ```
 
-The replay replaces the figures and numeric snapshot in the checkout. Run it on a clean branch. The comparison uses the Git HEAD snapshot. Check the differences before running `python scripts/report.py --write` to update the tables, figure hashes and #2923 text. Individual run timings and the two small output surfaces with markers are under `docs/outputs/`. Source paths are in `docs/inputs.json`. Set `SHEETSNAP_CACHE` to use another benchmark cache. For fresh source data use a new cache directory.
+The replay replaces the figures and numeric snapshot in the checkout. Run it on a clean branch. The comparison uses the Git HEAD snapshot. Check the differences before running `python scripts/report.py --write` to update the tables, figure hashes and #2923 text. Individual run timings and the two small output surfaces with markers and the local geometry baseline are under `docs/outputs/`. Source paths are in `docs/inputs.json`. Set `SHEETSNAP_CACHE` to use another benchmark cache. For fresh source data use a new cache directory.
 
 ## Review a stripe
 
@@ -83,7 +85,7 @@ Perturbation recovery uses a sinusoidal displacement plus noise with seed 123. T
 | CT+m7 unary | 2.129 |
 | CT+m7 | 1.681 |
 
-[Inspect the rendered surfaces and section](docs/figures/exp1_pherc0139_9um_w025_snap.png)
+![Inspect the rendered surfaces and section](docs/figures/exp1_pherc0139_9um_w025_snap.png)
 
 ### 2 · PHerc1447 w058
 
@@ -96,9 +98,9 @@ Native crop [107, 131, 186, 210], densified ×2 for snapping.
 | Smoothed peak | 109.781 | 55.451 | 0.472 | 0.000 |
 | CT | 106.446 | 52.448 | 0.272 | 0.000 |
 
-Separate native holdout of 96 vertices in columns [10, 14] gave XYZ RMSE of 1.5547 vx for the thin plate and 1.5556 vx for CT.
+Separate native holdout of 96 vertices in columns [10, 14) gave XYZ RMSE of 1.5547 vx for the thin plate and 1.5556 vx for CT.
 
-[Inspect the rendered surfaces and section](docs/figures/exp2_pherc1447_8um_w058_snap.png)
+![Inspect the rendered surfaces and section](docs/figures/exp2_pherc1447_8um_w058_snap.png)
 
 ### 3 · PHerc1667 w012
 
@@ -111,9 +113,9 @@ Native crop [315, 323, 113, 121], densified ×4 for snapping.
 | Smoothed peak | 89.740 | 33.832 | 2.047 | 24.200 |
 | CT | 94.569 | 33.049 | 1.734 | 20.012 |
 
-Separate native holdout of 16 vertices in columns [3, 5] gave XYZ RMSE of 21.2270 vx for the thin plate and 21.1537 vx for CT.
+Separate native holdout of 16 vertices in columns [3, 5) gave XYZ RMSE of 21.2270 vx for the thin plate and 21.1537 vx for CT.
 
-[Inspect the rendered surfaces and section](docs/figures/exp3_pherc1667_2um_w012_snap.png)
+![Inspect the rendered surfaces and section](docs/figures/exp3_pherc1667_2um_w012_snap.png)
 
 ### 4 · Native stripe holdout
 
@@ -128,13 +130,13 @@ On w025 I erased columns [10, 14) of a 24 × 24 native crop before computing any
 | CT+m7 unary | 2.255 | 2.237 | 95.146 | 0.958 |
 | CT+m7 | 1.862 | 1.841 | 72.455 | 0.441 |
 
-[Inspect the stripe comparison](docs/figures/exp4_pherc0139_9um_stripe_inpaint.png)
+![Inspect the stripe comparison](docs/figures/exp4_pherc0139_9um_stripe_inpaint.png)
 
 ### 5 · Hybrid tiling consistency
 
 On the same w025 crop as Experiment 1, nine 23 × 23 tiles start at [0, 12, 24] on both axes. Against a single CT+m7 solve the XYZ RMSE was 0.01239 vx overall and 0.01287 vx on the 184 vertices along overlap midlines. Maximum difference was 0.06194 vx. This measures consistency on one crop.
 
-[Inspect the fusion comparison](docs/figures/exp5_pherc0139_hybrid_m7_fusion.png)
+![Inspect the fusion comparison](docs/figures/exp5_pherc0139_hybrid_m7_fusion.png)
 
 ### 6 · Enclosed hole in w025
 
@@ -149,7 +151,7 @@ All methods filled the same 9 missing vertices in crop [123, 147, 61, 85]. Every
 | CT+m7 unary | 96.401 | 0.988 | 100.000 | 0.906 |
 | CT+m7 | 53.703 | 0.227 | 22.222 | 0.543 |
 
-[Inspect the enclosed hole](docs/figures/exp6_pherc0139_real_hole_hybrid_repair.png)
+![Inspect the enclosed hole](docs/figures/exp6_pherc0139_real_hole_hybrid_repair.png)
 
 ### 7 · PHercParis4 and Villa issue #2923
 
@@ -157,7 +159,11 @@ On the 2,376 × 9,268 PHercParis4 grid I found **43 recurring eight-column strip
 
 **Geometry only.** Reading the mesh, running both detectors, bridging only the recurring stripes, writing and checking the result took 42.12 s on one Linux run with two CPU cores. Peak process RSS was 1.49 GiB. All 19,554,616 known XYZ triples remained bit-identical. This run did not load CT.
 
-**Local CT.** I evaluated the real gap at columns [6406, 6414) in rows [1176, 1200) and columns [6398, 6422). The 192 missing cells span about 162.0 voxels by eight nominal steps. Median flank-to-flank distance was 184.3 voxels. CT refinement moved the thin-plate estimate by 2.558 voxels on average and at most 7.039 voxels. These are algorithmic displacements. Physical sheet position inside the gap is unknown.
+**Comparison with the June source mesh.** After fitting, I sampled the public flattened intermediate using the UV mapping described by [ate0339-rgb](https://github.com/ate0339-rgb/vesuvius-seamcheck/tree/133390980db2879479f259e8ca47b35d73d6302b/addendum). The map agrees with known vertices to 0.00249 voxels RMS. This measures consistency with the same export family. It cannot independently identify the physical sheet.
+
+Across 715,536 missing vertices, XYZ RMSE to that source was **1.692 voxels for the bridge vs 2.940 for linear interpolation** between the same anchors. The bridge had lower RMSE at 43/43 stripe positions. Its 95th percentile error was 3.203 voxels and its worst error was 40.943 at row 1165, column 5333. No recurring eight-column gaps remained under the same detector. Of 89,378 runs with complete flanks, 114 had mean step length more than 10% from the local median.
+
+**Local CT.** I evaluated the real gap at columns [6406, 6414) in rows [1176, 1200) and columns [6398, 6422). The 192 missing cells span about 162.0 voxels by eight nominal steps. Median flank-to-flank distance was 184.3 voxels. CT refinement moved the thin-plate estimate by 2.558 voxels on average and at most 7.039 voxels. On these 192 cells the cropped bridge had XYZ RMSE 2.682 voxels against the same source. **CT increased it to 5.532**. Cropping changes the boundary conditions. Physical sheet position inside the gap is unknown.
 
 | Method | Mean CT | Median CT | P10 CT | ROI jumps >5 vx (%) |
 | --- | ---: | ---: | ---: | ---: |
@@ -198,4 +204,4 @@ bash scripts/check_native.sh ../villa --real
 
 ## Provenance
 
-Shubham Rana · [MIT code license](LICENSE). CT data, meshes and predictions come from the [Vesuvius Challenge](https://scrollprize.org/) Open Data bucket. Source data and derived images remain subject to the applicable data terms. AI coding tools assisted with implementation, testing and writing. The local revision used public S3 chunks cached during the audit. See [verification notes](docs/verification.md) for run conditions and outstanding checks.
+Shubham Rana · [MIT code license](LICENSE). CT data, meshes and predictions come from the [Vesuvius Challenge](https://scrollprize.org/) Open Data bucket. Source data and derived images remain subject to the applicable data terms. AI coding tools assisted with implementation, testing and writing. A fresh local S3 replay reproduced the benchmark JSON and seven PNGs byte-for-byte. Other platforms may differ slightly. See [verification notes](docs/verification.md) for run conditions and outstanding checks.

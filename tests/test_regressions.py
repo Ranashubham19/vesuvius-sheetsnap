@@ -208,3 +208,44 @@ def test_banded_message_matches_dense_energy():
     penalty = np.where(delta <= 5, .125*delta**2, .125*36 + 1.5)
     expected = (cost[:, :, None]+penalty).min(1)
     np.testing.assert_allclose(_min_conv_quad_1d_batch(cost, .125, 5, 1.5), expected, atol=1e-6)
+
+
+def test_lzw_float32_input_and_multipage_rejection(tmp_path):
+    from PIL import Image
+    src = plane()
+    mesh_dir = write_tifxyz(src, tmp_path/"mesh")
+    for axis in "xyz":
+        Image.fromarray(getattr(src, axis)).save(mesh_dir/f"{axis}.tif", compression="tiff_lzw")
+    np.testing.assert_array_equal(read_tifxyz(mesh_dir).xyz, src.xyz)
+    with tifffile.TiffWriter(mesh_dir/"z.tif") as writer:
+        writer.write(src.z)
+        writer.write(src.z)
+    with pytest.raises(ValueError, match="single grayscale"):
+        read_tifxyz(mesh_dir)
+
+
+def test_empty_output_commit_and_bad_metadata(tmp_path):
+    src = plane()
+    src.valid[:] = False
+    dest = tmp_path/"empty"
+    dest.mkdir()
+    write_tifxyz(src, dest, write_mask=True)
+    empty = read_tifxyz(dest)
+    assert empty.meta["area"] == 0 and empty.meta["bbox"] == [[0., 0., 0.]]*2
+    (dest/"meta.json").write_text("[]")
+    with pytest.raises(ValueError, match="metadata object"):
+        read_tifxyz(dest)
+
+
+def test_failed_write_does_not_publish_partial_mesh(tmp_path, monkeypatch):
+    original = tifffile.imwrite
+
+    def fail_second(path, *args, **kwargs):
+        if path.name == "y.tif":
+            raise OSError("out of space")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(tifffile, "imwrite", fail_second)
+    with pytest.raises(OSError):
+        write_tifxyz(plane(), tmp_path/"new")
+    assert not (tmp_path/"new").exists()

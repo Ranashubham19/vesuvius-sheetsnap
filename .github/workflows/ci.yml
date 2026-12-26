@@ -64,5 +64,7 @@ jobs:
           python scripts/audit_e2e.py --live-s3
           python scripts/run_all_benchmarks.py
           python scripts/compare_replay.py
+          python scripts/check_example.py
           bash scripts/check_native.sh upstream --real
           python scripts/check_whole.py data_cache/meshes/paris4 geometry-check.tifxyz
+          python scripts/check_source.py geometry-check.tifxyz

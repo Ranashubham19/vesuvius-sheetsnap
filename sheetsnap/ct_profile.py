@@ -146,7 +146,7 @@ def compute_valley_barrier(profiles: np.ndarray, offsets: np.ndarray) -> np.ndar
 
     Physical motivation (SCROLL_ANATOMY.md): adjacent windings are separated by darker air gaps.
     If candidate offset d requires crossing a deep intensity trough relative to min(I(0), I(d)),
-    penalizing that trough prevents jumping across an air gap onto a brighter neighboring winding
+    penalizing that trough discourages jumps across an air gap onto a brighter neighboring winding
     while allowing free movement within the same papyrus sheet.
     """
     zero_idx = int(np.argmin(np.abs(offsets)))

@@ -222,6 +222,8 @@ def repair(number, title, mesh, vol, config, roi, neighbors=None, pred=None, ref
                        panels, vol, 20, z=z))
     if number in (6, 7):
         chosen = methods["CT+m7"] if pred is not None else ct.mesh
+        if number == 7:
+            write_tifxyz(ct.bridge_mesh, OUT / "exp7-bridge.tifxyz")
         write_tifxyz(chosen, OUT / f"exp{number}.tifxyz")
         export_vc3d_points_json(chosen.xyz[target], OUT / f"exp{number}.vc3d.json",
                                 collection_name=f"SheetSnap_exp{number}", metadata={"roi": roi})

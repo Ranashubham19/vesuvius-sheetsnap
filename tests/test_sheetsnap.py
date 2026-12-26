@@ -413,7 +413,7 @@ def test_tiled_inpaint_and_vc3d_points_export(tmp_path: Path) -> None:
 
 
 def test_geometric_baselines_dist_straight_and_smoothed_peak(tmp_path: Path) -> None:
-    """Verify faithful Python DistLoss+StraightLoss geometric port and smoothed local peak baseline run cleanly."""
+    """Verify SciPy DistLoss+StraightLoss comparator and smoothed local peak baseline run cleanly."""
     vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=False)
 
     # 1. Test DistLoss+StraightLoss on a curved 6-column stripe vs SheetSnap CT-guided (cropped for fast CI)

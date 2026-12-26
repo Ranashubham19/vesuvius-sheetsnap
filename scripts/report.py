@@ -28,6 +28,20 @@ def metrics(info, columns):
 
 
 def paris(info, whole):
+    source = json.loads((DOC/"source_comparison.json").read_text())
+    bridge, chord, spacing = source["bridge"], source["chord"], source["spacing"]
+    per_stripe = source["per_stripe"]
+    assert source["known"]["n"] == whole["known"]
+    assert source["remaining_recurring"] == 0
+    assert [r["start"] for r in per_stripe] == info["starts"]
+    assert bridge["n"] == chord["n"] == info["stripe_cells"] == 8 * spacing["runs"]
+    for method in ("bridge", "chord"):
+        n = sum(r[method]["n"] for r in per_stripe)
+        assert n == info["stripe_cells"]
+        assert math.isclose(source[method]["rms"]**2,
+                            sum(r[method]["n"] * r[method]["rms"]**2 for r in per_stripe)/n)
+    wins = sum(r["bridge"]["rms"] < r["chord"]["rms"] for r in per_stripe)
+    assert source["crop_bridge"]["n"] == source["crop_ct"]["n"] == info["filled"]
     controls = info["controls"]
     assert len(controls) == 24 and all(row["n"] == 192 for row in controls)
     assert whole["shape"] == info["shape"] and info["stripe_cells"] == whole["filled"]
@@ -42,7 +56,11 @@ def paris(info, whole):
 
 **Geometry only.** Reading the mesh, running both detectors, bridging only the recurring stripes, writing and checking the result took {whole['total_s']:.2f} s on one Linux run with two CPU cores. Peak process RSS was {whole['peak_rss_kib_linux']/2**20:.2f} GiB. All {whole['known']:,} known XYZ triples remained bit-identical. This run did not load CT.
 
-**Local CT.** I evaluated the real gap at columns [6406, 6414) in rows [1176, 1200) and columns [6398, 6422). The {info['filled']} missing cells span about {info['approximate_gap_vx']:.1f} voxels by eight nominal steps. Median flank-to-flank distance was {info['flank_distance_vx']:.1f} voxels. CT refinement moved the thin-plate estimate by {info['ct_shift_mean_vx']:.3f} voxels on average and at most {info['ct_shift_max_vx']:.3f} voxels. These are algorithmic displacements. Physical sheet position inside the gap is unknown.
+**Comparison with the June source mesh.** After fitting, I sampled the public flattened intermediate using the UV mapping described by [ate0339-rgb](https://github.com/ate0339-rgb/vesuvius-seamcheck/tree/133390980db2879479f259e8ca47b35d73d6302b/addendum). The map agrees with known vertices to {source['known']['rms']:.5f} voxels RMS. This measures consistency with the same export family. It cannot independently identify the physical sheet.
+
+Across {bridge['n']:,} missing vertices, XYZ RMSE to that source was **{bridge['rms']:.3f} voxels for the bridge vs {chord['rms']:.3f} for linear interpolation** between the same anchors. The bridge had lower RMSE at {wins}/{len(per_stripe)} stripe positions. Its 95th percentile error was {bridge['p95']:.3f} voxels and its worst error was {bridge['maximum']:.3f} at row {source['worst_bridge_rc'][0]}, column {source['worst_bridge_rc'][1]}. No recurring eight-column gaps remained under the same detector. Of {spacing['complete']:,} runs with complete flanks, {spacing['outside_10pct']:,} had mean step length more than 10% from the local median.
+
+**Local CT.** I evaluated the real gap at columns [6406, 6414) in rows [1176, 1200) and columns [6398, 6422). The {info['filled']} missing cells span about {info['approximate_gap_vx']:.1f} voxels by eight nominal steps. Median flank-to-flank distance was {info['flank_distance_vx']:.1f} voxels. CT refinement moved the thin-plate estimate by {info['ct_shift_mean_vx']:.3f} voxels on average and at most {info['ct_shift_max_vx']:.3f} voxels. On these {info['filled']} cells the cropped bridge had XYZ RMSE {source['crop_bridge']['rms']:.3f} voxels against the same source. **CT increased it to {source['crop_ct']['rms']:.3f}**. Cropping changes the boundary conditions. Physical sheet position inside the gap is unknown.
 
 {scores}
 
@@ -69,18 +87,18 @@ def render(data):
                                   [[k, f"{v:.3f}"] for k, v in info["perturbation_rmse_vx"].items()]))
         else:
             h = info["holdout"]
-            sections.append(f"Separate native holdout of {h['n']} vertices in columns {h['hidden_columns']} "
+            sections.append(f"Separate native holdout of {h['n']} vertices in columns [{h['hidden_columns'][0]}, {h['hidden_columns'][1]}) "
                             f"gave XYZ RMSE of {h['bridge_rmse']:.4f} vx for the thin plate and {h['ct_rmse']:.4f} vx for CT.")
-        sections.append(f"[Inspect the rendered surfaces and section]({info['figure']})")
+        sections.append(f"![Inspect the rendered surfaces and section]({info['figure']})")
     sections.append(f"### 4 · Native stripe holdout\n\nOn w025 I erased columns [10, 14) of a 24 × 24 native crop before computing any features. All methods repaired the same {four['filled']} vertices. No interpolation preceded masking.")
     sections.append(metrics(four, {"XYZ RMSE (vx)": "rmse_vx", "Normal RMSE (vx)": "normal_rmse_vx",
                                    "Mean CT": "ct_mean", "Mean m7": "m7_mean"}))
-    sections.append(f"[Inspect the stripe comparison]({four['figure']})")
-    sections.append(f"### 5 · Hybrid tiling consistency\n\nOn the same w025 crop as Experiment 1, nine 23 × 23 tiles start at {five['starts']} on both axes. Against a single CT+m7 solve the XYZ RMSE was {five['all_rmse_vx']:.5f} vx overall and {five['seam_rmse_vx']:.5f} vx on the {five['seam_n']} vertices along overlap midlines. Maximum difference was {five['max_vx']:.5f} vx. This measures consistency on one crop.\n\n[Inspect the fusion comparison]({five['figure']})")
+    sections.append(f"![Inspect the stripe comparison]({four['figure']})")
+    sections.append(f"### 5 · Hybrid tiling consistency\n\nOn the same w025 crop as Experiment 1, nine 23 × 23 tiles start at {five['starts']} on both axes. Against a single CT+m7 solve the XYZ RMSE was {five['all_rmse_vx']:.5f} vx overall and {five['seam_rmse_vx']:.5f} vx on the {five['seam_n']} vertices along overlap midlines. Maximum difference was {five['max_vx']:.5f} vx. This measures consistency on one crop.\n\n![Inspect the fusion comparison]({five['figure']})")
     sections.append(f"### 6 · Enclosed hole in w025\n\nAll methods filled the same {six['filled']} missing vertices in crop {six['roi']}. Every known coordinate was fixed. The two hybrid variants use m7 as input. The unary variant has the highest CT and m7 agreement here.")
     sections.append(metrics(six, {"Mean CT": "ct_mean", "Mean m7": "m7_mean",
                                   "m7 >0.5 (%)": "m7_over_half_pct", "ROI jumps >3 vx (%)": "jump_pct"}))
-    sections.append(f"[Inspect the enclosed hole]({six['figure']})")
+    sections.append(f"![Inspect the enclosed hole]({six['figure']})")
     sections.append("### 7 · PHercParis4 and Villa issue #2923")
     summary = paris(seven, whole)
     sections += [summary, f"![PHercParis4 stripe and XY section at z={seven['z_slice']}]({seven['figure']})"]
@@ -108,7 +126,7 @@ sheetsnap inpaint --mesh paris4 --crop 1176,1200,6398,6422 \\
   --out repaired.tifxyz --vc3d-points stripe.vc3d.json
 ```
 
-[Methods and limitations]({url}/README.md) · [Measurements and controls]({url}/docs/benchmark_results.json) · [Geometry run]({url}/docs/whole_geometry.json)
+[Methods and limitations]({url}/README.md) · [Measurements and controls]({url}/docs/benchmark_results.json) · [Geometry run]({url}/docs/whole_geometry.json) · [Source comparison by stripe]({url}/docs/source_comparison.json)
 
 AI coding tools assisted with implementation and verification. Data come from Vesuvius Challenge Open Data.
 """

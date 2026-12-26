@@ -6,7 +6,11 @@ On the 2,376 × 9,268 PHercParis4 grid I found **43 recurring eight-column strip
 
 **Geometry only.** Reading the mesh, running both detectors, bridging only the recurring stripes, writing and checking the result took 42.12 s on one Linux run with two CPU cores. Peak process RSS was 1.49 GiB. All 19,554,616 known XYZ triples remained bit-identical. This run did not load CT.
 
-**Local CT.** I evaluated the real gap at columns [6406, 6414) in rows [1176, 1200) and columns [6398, 6422). The 192 missing cells span about 162.0 voxels by eight nominal steps. Median flank-to-flank distance was 184.3 voxels. CT refinement moved the thin-plate estimate by 2.558 voxels on average and at most 7.039 voxels. These are algorithmic displacements. Physical sheet position inside the gap is unknown.
+**Comparison with the June source mesh.** After fitting, I sampled the public flattened intermediate using the UV mapping described by [ate0339-rgb](https://github.com/ate0339-rgb/vesuvius-seamcheck/tree/133390980db2879479f259e8ca47b35d73d6302b/addendum). The map agrees with known vertices to 0.00249 voxels RMS. This measures consistency with the same export family. It cannot independently identify the physical sheet.
+
+Across 715,536 missing vertices, XYZ RMSE to that source was **1.692 voxels for the bridge vs 2.940 for linear interpolation** between the same anchors. The bridge had lower RMSE at 43/43 stripe positions. Its 95th percentile error was 3.203 voxels and its worst error was 40.943 at row 1165, column 5333. No recurring eight-column gaps remained under the same detector. Of 89,378 runs with complete flanks, 114 had mean step length more than 10% from the local median.
+
+**Local CT.** I evaluated the real gap at columns [6406, 6414) in rows [1176, 1200) and columns [6398, 6422). The 192 missing cells span about 162.0 voxels by eight nominal steps. Median flank-to-flank distance was 184.3 voxels. CT refinement moved the thin-plate estimate by 2.558 voxels on average and at most 7.039 voxels. On these 192 cells the cropped bridge had XYZ RMSE 2.682 voxels against the same source. **CT increased it to 5.532**. Cropping changes the boundary conditions. Physical sheet position inside the gap is unknown.
 
 | Method | Mean CT | Median CT | P10 CT | ROI jumps >5 vx (%) |
 | --- | ---: | ---: | ---: | ---: |
@@ -33,6 +37,6 @@ sheetsnap inpaint --mesh paris4 --crop 1176,1200,6398,6422 \
   --out repaired.tifxyz --vc3d-points stripe.vc3d.json
 ```
 
-[Methods and limitations](https://github.com/Ranashubham19/vesuvius-sheetsnap/blob/v0.4.0/README.md) · [Measurements and controls](https://github.com/Ranashubham19/vesuvius-sheetsnap/blob/v0.4.0/docs/benchmark_results.json) · [Geometry run](https://github.com/Ranashubham19/vesuvius-sheetsnap/blob/v0.4.0/docs/whole_geometry.json)
+[Methods and limitations](https://github.com/Ranashubham19/vesuvius-sheetsnap/blob/v0.4.0/README.md) · [Measurements and controls](https://github.com/Ranashubham19/vesuvius-sheetsnap/blob/v0.4.0/docs/benchmark_results.json) · [Geometry run](https://github.com/Ranashubham19/vesuvius-sheetsnap/blob/v0.4.0/docs/whole_geometry.json) · [Source comparison by stripe](https://github.com/Ranashubham19/vesuvius-sheetsnap/blob/v0.4.0/docs/source_comparison.json)
 
 AI coding tools assisted with implementation and verification. Data come from Vesuvius Challenge Open Data.

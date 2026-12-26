@@ -32,7 +32,7 @@ class RepairConfig:
     # Only fill interior holes / stripes whose max distance to valid boundary <= max_hole_radius_cells
     max_hole_radius_cells: int = 12
     # Blend ratio between membrane (1st order) and biharmonic (2nd order) for initial 3D bridge.
-    # Keeping membrane small preserves tangential arc-length spacing across curved gaps.
+    # A small membrane weight lets the curvature penalty dominate.
     bridge_membrane_weight: float = 0.02
     bridge_biharmonic_weight: float = 1.0
     # Whether to run CT-guided global MRF snapping on the bridged region (False = pure geometric baseline)
@@ -89,7 +89,7 @@ def find_fillable_holes(valid: np.ndarray, max_hole_radius_cells: int = 12) -> n
       1. Closed interior holes enclosed by valid cells (`binary_fill_holes`), and
       2. Through-stripes / narrow gaps spanning top-to-bottom or left-to-right that have valid
          surface on BOTH opposite sides within `2 * max_hole_radius_cells`.
-    Never hallucinates outside the exterior silhouette of the scroll patch.
+    This heuristic can also select exterior notches. Inspect the proposed mask.
     """
     h, w = valid.shape
     invalid = ~valid
@@ -598,7 +598,7 @@ def detect_and_fix_sheet_switches(
     surface_pred_volume: Optional[OmeZarrVolume] = None,
     tile_config: Optional[object] = None,
 ) -> RepairResult:
-    """Detect sheet-switch / collision patches, excise them, and re-bridge + CT-snap onto the continuous sheet."""
+    """Detect sheet-switch / collision patches, excise them and propose replacements by bridging and CT refinement."""
     cfg = config or RepairConfig()
     suspects = detect_sheet_switch_suspects(
         mesh,

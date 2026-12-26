@@ -207,20 +207,38 @@ def _valid_coordinates(x, y, z):
     return np.isfinite(x) & np.isfinite(y) & np.isfinite(z) & (x >= 0) & (y >= 0) & (z >= 0)
 
 
+def _read_plane(path):
+    """Decode a single scalar plane, including the LZW public normalized intermediates."""
+    with tifffile.TiffFile(path) as tif:
+        if len(tif.pages) != 1 or len(tif.pages[0].shape) != 2:
+            raise ValueError(f"Expected a single grayscale coordinate plane in {path}")
+        page = tif.pages[0]
+        if page.compression != tifffile.COMPRESSION.LZW:
+            return page.asarray().astype(np.float32, copy=False)
+        # Pillow bundles libtiff. Avoid requiring the optional imagecodecs package.
+        from PIL import Image
+        with Image.open(path) as img:
+            if img.mode != "F" or img.size[::-1] != page.shape:
+                raise ValueError(f"Expected float32 LZW coordinates in {path}")
+            return np.array(img, dtype=np.float32)
+
+
 def read_tifxyz(path: Path | str, use_mask: bool = True) -> TifxyzMesh:
     """Read a VC3D / vesuvius tifxyz directory into a TifxyzMesh."""
     root = Path(path)
     if not root.is_dir():
         raise FileNotFoundError(f"tifxyz directory not found: {root}")
 
-    x = tifffile.imread(root / "x.tif").astype(np.float32)
-    y = tifffile.imread(root / "y.tif").astype(np.float32)
-    z = tifffile.imread(root / "z.tif").astype(np.float32)
+    x = _read_plane(root / "x.tif")
+    y = _read_plane(root / "y.tif")
+    z = _read_plane(root / "z.tif")
     if not (x.shape == y.shape == z.shape and x.ndim == 2):
         raise ValueError(f"Coordinate TIFF shape mismatch in {root}: {x.shape}, {y.shape}, {z.shape}")
 
     meta_path = root / "meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if not isinstance(meta, dict):
+        raise ValueError("Expected a JSON metadata object")
     scale = _scale(meta.get("scale"))
     valid = _valid_coordinates(x, y, z)
     mesh = TifxyzMesh(x=x, y=y, z=z, valid=valid, scale=scale, meta=meta, name=root.name)
