@@ -61,6 +61,27 @@ class RepairResult:
     stats: Dict[str, float]
 
 
+def recurring_stripes(valid: np.ndarray, width: int = 8, min_support: float = 0.1):
+    """Return flanked horizontal gaps of exactly width at recurring column starts.
+
+    Each counted row must have a valid vertex immediately on both sides.
+    A start must occur in at least min_support of all rows.
+    """
+    h, w = valid.shape
+    if width < 1 or not 0 < min_support <= 1:
+        raise ValueError("Expected a positive width and support in (0,1]")
+    result = np.zeros_like(valid)
+    if w < width + 2:
+        return result, []
+    candidates = valid[:, :-(width+1)] & valid[:, width+1:]
+    for k in range(1, width+1):
+        candidates &= ~valid[:, k:k+candidates.shape[1]]
+    starts = np.flatnonzero(candidates.sum(axis=0) >= h * min_support)
+    for col in starts:
+        result[:, col+1:col+1+width] |= candidates[:, col, None]
+    return result, (starts + 1).tolist()
+
+
 def find_fillable_holes(valid: np.ndarray, max_hole_radius_cells: int = 12) -> np.ndarray:
     """Identify interior invalid holes and cross-mesh stripes (e.g. Issue #2923 8-col stripes).
 
@@ -119,7 +140,7 @@ def _solve_biharmonic_subgrid(
     membrane_weight: float,
     biharmonic_weight: float,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Exact local sparse C1 biharmonic + membrane solve reusing a single SuperLU factorization across (x, y, z)."""
+    """Exact local sparse discrete biharmonic + membrane solve reusing a single SuperLU factorization across (x, y, z)."""
     if not np.any(sub_fill):
         return sub_x.copy(), sub_y.copy(), sub_z.copy()
 
@@ -265,17 +286,12 @@ def biharmonic_3d_bridge(
     biharmonic_weight: float = 1.0,
     max_direct_component_cells: int = 2500,
 ) -> TifxyzMesh:
-    """Solve C1-smooth 3D biharmonic + membrane surface interpolation over `fill_mask` cells.
+    """Minimize first and second differences with known coordinates fixed.
 
-    Strictly generalizes VC3D's `harmonicFill` (InpaintSurface.cpp):
-      - Harmonic-only (`biharmonic_weight=0`) cuts straight chords across curved papyrus wraps.
-      - Biharmonic (`biharmonic_weight>0`) preserves boundary tangent slopes across the gap,
-        producing a physically curved initial surface bridge before CT snapping!
-
-    Solves each connected hole/stripe component in its tight 3-cell halo bounding box with a
-    single shared SuperLU factorization across (x, y, z) — keeping whole-scroll 22M-cell
-    memory flat (< 400 MB) and fast (~3 s across 43 stripes).
+    Large components use blended window solves. Boundary tangents are soft.
     """
+    if mesh.hidden is not None and np.any(fill_mask & mesh.protected):
+        raise ValueError("Fill mask intersects vertices excluded by mask.tif")
     if not np.any(fill_mask):
         return mesh.copy()
 
@@ -385,6 +401,9 @@ def biharmonic_3d_bridge(
     out.x = np.where(out.valid, out.x, -1.0).astype(np.float32)
     out.y = np.where(out.valid, out.y, -1.0).astype(np.float32)
     out.z = np.where(out.valid, out.z, -1.0).astype(np.float32)
+    for axis in (out.x, out.y, out.z):
+        if np.any(out.valid & (~np.isfinite(axis) | (axis < 0))):
+            raise ValueError("Unanchored or invalid bridge. Inspect the requested fill region.")
     out.name = f"{mesh.name}_bridge"
     out.update_metadata()
     return out
@@ -399,7 +418,7 @@ def inpaint_holes_ct_guided(
     surface_pred_volume: Optional[OmeZarrVolume] = None,
     snap_whole_mesh: bool = False,
 ) -> RepairResult:
-    """Inpaint invalid holes/stripes via C1 biharmonic bridging followed by CT-guided global MRF snapping."""
+    """Inpaint invalid holes/stripes via discrete biharmonic bridging followed by CT-guided global MRF snapping."""
     t0 = time.perf_counter()
     cfg = config or RepairConfig()
 
@@ -408,6 +427,8 @@ def inpaint_holes_ct_guided(
         if fill_mask is not None
         else find_fillable_holes(mesh.valid, max_hole_radius_cells=cfg.max_hole_radius_cells)
     )
+    if mesh.hidden is not None:
+        target_mask &= ~mesh.protected
     if not np.any(target_mask):
         return RepairResult(
             mesh=mesh.copy(),
@@ -502,7 +523,7 @@ def detect_sheet_switch_suspects(
 ) -> np.ndarray:
     """Detect localized sheet-switch discontinuities and adjacent-winding collisions on a tifxyz mesh.
 
-    Combines two physical geometric invariants:
+    Combines two geometric heuristics:
       1. Out-of-plane normal-step residual: |(p_neighbor - p) . n| exceeding `normal_step_threshold_vx`
          (a smooth papyrus sheet moves tangentially, whereas a sheet switch exhibits an abrupt jump
          along the surface normal!), and

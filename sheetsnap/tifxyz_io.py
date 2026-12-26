@@ -1,4 +1,4 @@
-"""Native VC3D / vesuvius tifxyz mesh I/O with exact metadata recomputation and S3 download support."""
+"""Native VC3D / vesuvius tifxyz mesh I/O with triangulated area and S3 download support."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import time
+import os
+import tempfile
 from typing import Any, Dict, Optional, Tuple
 import urllib.error
 import urllib.request
@@ -24,7 +26,7 @@ class TifxyzMesh:
 
     Attributes:
         x, y, z: float32 arrays of shape (H, W) storing 3D volume voxel coordinates.
-            Invalid cells are encoded as -1.0 (or <= 0 / non-finite when read).
+            Invalid cells are encoded as -1.0 (or < 0 / non-finite when read).
         valid: bool array of shape (H, W) marking valid surface cells.
         scale: (scale_x, scale_y) UV grid scale from meta.json (cells per voxel, 1 / step_vx).
         meta: Raw metadata dictionary preserved and updated on write.
@@ -38,6 +40,16 @@ class TifxyzMesh:
     scale: Tuple[float, float] = (0.05, 0.05)
     meta: Dict[str, Any] = field(default_factory=dict)
     name: str = "surface"
+
+    # Immutable original pages and hidden geometry survive solver copies.
+    mask_pages: tuple[np.ndarray, ...] = field(default_factory=tuple, repr=False)
+    hidden: Optional[tuple[np.ndarray, np.ndarray]] = field(default=None, repr=False)
+
+    @property
+    def protected(self) -> np.ndarray:
+        if self.hidden is None:
+            return np.zeros_like(self.valid)
+        return self.hidden[0]
 
     @property
     def shape(self) -> Tuple[int, int]:
@@ -56,11 +68,14 @@ class TifxyzMesh:
             valid=self.valid.copy(),
             scale=tuple(self.scale),
             meta=json.loads(json.dumps(self.meta)),
-            name=self.name,
+            name=self.name, mask_pages=self.mask_pages, hidden=self.hidden,
         )
 
     def crop(self, r0: int, r1: int, c0: int, c1: int) -> "TifxyzMesh":
         """Extract a UV sub-grid [r0:r1, c0:c1] as a standalone TifxyzMesh."""
+        h, w = self.shape
+        if not (0 <= r0 < r1 <= h and 0 <= c0 < c1 <= w):
+            raise ValueError("Crop outside mesh")
         sub = TifxyzMesh(
             x=self.x[r0:r1, c0:c1].copy(),
             y=self.y[r0:r1, c0:c1].copy(),
@@ -70,6 +85,17 @@ class TifxyzMesh:
             meta=json.loads(json.dumps(self.meta)),
             name=f"{self.name}_r{r0}_{r1}_c{c0}_{c1}",
         )
+        if self.mask_pages:
+            page = self.mask_pages[0]
+            fy, fx = page.shape[0] // h, page.shape[1] // w
+            # Render pages need not share UV geometry. Keep them only on full grids.
+            sub.mask_pages = (page[r0*fy:r1*fy, c0*fx:c1*fx],)
+            mask, values = self.hidden
+            part = mask[r0:r1, c0:c1]
+            first = mask[:r0].sum()
+            count = mask[r0:r1].sum()
+            cols = np.nonzero(mask[r0:r1])[1]
+            sub.hidden = (part, values[first:first+count][(cols >= c0) & (cols < c1)])
         sub.update_metadata()
         return sub
 
@@ -77,6 +103,8 @@ class TifxyzMesh:
         """Bilinearly densify UV grid by integer `factor`, scaling meta.json `scale` proportionally for VC3D."""
         if factor <= 1:
             return self.copy()
+        if self.mask_pages:
+            raise ValueError("Upsampling masked meshes requires explicit mask resampling")
         from scipy.ndimage import map_coordinates
 
         h, w = self.shape
@@ -88,8 +116,8 @@ class TifxyzMesh:
 
         r0 = np.floor(grid_r).astype(np.int64)
         c0 = np.floor(grid_c).astype(np.int64)
-        r1 = np.minimum(r0 + 1, h - 1)
-        c1 = np.minimum(c0 + 1, w - 1)
+        r1 = np.ceil(grid_r).astype(np.int64)
+        c1 = np.ceil(grid_c).astype(np.int64)
         v_up = self.valid[r0, c0] & self.valid[r0, c1] & self.valid[r1, c0] & self.valid[r1, c1]
 
         coords = np.stack([grid_r, grid_c], axis=0)
@@ -112,34 +140,27 @@ class TifxyzMesh:
     def compute_bbox(self) -> list[list[float]]:
         """Recompute exact [[xmin, ymin, zmin], [xmax, ymax, zmax]] over valid cells."""
         if not np.any(self.valid):
-            return [[-1.0, -1.0, -1.0], [-1.0, -1.0, -1.0]]
-        vx = self.x[self.valid]
-        vy = self.y[self.valid]
-        vz = self.z[self.valid]
-        return [
-            [float(np.min(vx)), float(np.min(vy)), float(np.min(vz))],
-            [float(np.max(vx)), float(np.max(vy)), float(np.max(vz))],
-        ]
+            return [[0.0] * 3, [0.0] * 3]
+        axes = (self.x, self.y, self.z)
+        return [[float(op(a, where=self.valid, initial=init)) for a in axes]
+                for op, init in ((np.min, np.inf), (np.max, -np.inf))]
 
     def compute_area_vx2(self) -> float:
-        """Compute exact triangulated surface area in voxel^2 across valid quads."""
-        v00 = self.valid[:-1, :-1]
-        v01 = self.valid[:-1, 1:]
-        v10 = self.valid[1:, :-1]
-        v11 = self.valid[1:, 1:]
-        quad_ok = v00 & v01 & v10 & v11
-        if not np.any(quad_ok):
-            return 0.0
-
-        pts = self.xyz.astype(np.float64)
-        p00 = pts[:-1, :-1][quad_ok]
-        p01 = pts[:-1, 1:][quad_ok]
-        p10 = pts[1:, :-1][quad_ok]
-        p11 = pts[1:, 1:][quad_ok]
-
-        tri1 = 0.5 * np.linalg.norm(np.cross(p01 - p00, p10 - p00), axis=-1)
-        tri2 = 0.5 * np.linalg.norm(np.cross(p10 - p11, p01 - p11), axis=-1)
-        return float(np.sum(tri1 + tri2))
+        """vc_object_store Geometry.hpp diagonal. Count each valid triangle independently."""
+        area = 0.0
+        h, w = self.shape
+        step = max(1, 262144 // w)
+        for start in range(0, h - 1, step):
+            rows = slice(start, start + step + 1)
+            v = self.valid[rows] & (self.z[rows] > 0)
+            diagonal = v[:-1, :-1] & v[1:, 1:]
+            pts = np.stack([axis[rows] for axis in (self.x, self.y, self.z)], axis=-1).astype(float)
+            for middle, valid in ((pts[:-1, 1:], v[:-1, 1:]), (pts[1:, :-1], v[1:, :-1])):
+                m = diagonal & valid
+                a = pts[:-1, :-1][m]
+                cross = np.cross(middle[m] - a, pts[1:, 1:][m] - a)
+                area += 0.5 * np.linalg.norm(cross, axis=1).sum()
+        return float(area)
 
     def median_grid_spacing(self) -> float:
         """Median 4-neighbor Euclidean spacing in voxels across valid edges."""
@@ -162,15 +183,28 @@ class TifxyzMesh:
         meta = dict(self.meta)
         meta["format"] = "tifxyz"
         meta.setdefault("type", "seg")
-        meta.setdefault("uuid", self.name)
+        meta.setdefault("uuid", str(uuid.uuid4()))
+        _scale(self.scale)
         meta["scale"] = [float(self.scale[0]), float(self.scale[1])]
         meta["bbox"] = self.compute_bbox()
         area = self.compute_area_vx2()
         meta["area_vx2"] = area
-        if "area" in meta:
-            meta["area"] = area
+        meta["area"] = area
         self.meta = meta
         return meta
+
+
+def _scale(value):
+    if (not isinstance(value, (tuple, list)) or len(value) != 2
+            or any(isinstance(x, bool) or not isinstance(x, (float, int, np.number))
+                   or not np.isfinite(x) or x <= 0 for x in value)):
+        raise ValueError("Expected two finite positive scale values")
+    return tuple(map(float, value))
+
+
+def _valid_coordinates(x, y, z):
+    # vc_reader accepts the origin. Some QuadSurface paths also require z > 0.
+    return np.isfinite(x) & np.isfinite(y) & np.isfinite(z) & (x >= 0) & (y >= 0) & (z >= 0)
 
 
 def read_tifxyz(path: Path | str, use_mask: bool = True) -> TifxyzMesh:
@@ -186,68 +220,62 @@ def read_tifxyz(path: Path | str, use_mask: bool = True) -> TifxyzMesh:
         raise ValueError(f"Coordinate TIFF shape mismatch in {root}: {x.shape}, {y.shape}, {z.shape}")
 
     meta_path = root / "meta.json"
-    meta: Dict[str, Any] = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-    raw_scale = meta.get("scale", [0.05, 0.05])
-    scale = (float(raw_scale[0]), float(raw_scale[1]))
-
-    # Exact vc_reader / VC3D QuadSurface validity semantics: finite, non-negative, not -1 sentinel, not all-zero
-    valid = (
-        np.isfinite(x)
-        & np.isfinite(y)
-        & np.isfinite(z)
-        & (x >= 0.0)
-        & (y >= 0.0)
-        & (z >= 0.0)
-        & (x != INVALID_SENTINEL)
-        & (y != INVALID_SENTINEL)
-        & (z != INVALID_SENTINEL)
-        & ((x > 0.0) | (y > 0.0) | (z > 0.0))
-    )
-
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    scale = _scale(meta.get("scale"))
+    valid = _valid_coordinates(x, y, z)
+    mesh = TifxyzMesh(x=x, y=y, z=z, valid=valid, scale=scale, meta=meta, name=root.name)
     mask_path = root / "mask.tif"
     if use_mask and mask_path.exists():
-        # Support single-page and VC3D multi-page / integer-upsampled (e.g. 2x) mask.tif (page 0 = validity)
         with tifffile.TiffFile(mask_path) as tf:
-            mask = tf.pages[0].asarray()
-        if mask.ndim == 3:
-            mask = mask[0]
-        if (
-            mask.ndim == 2
-            and mask.shape[0] >= valid.shape[0]
-            and mask.shape[1] >= valid.shape[1]
-            and (mask.shape[0] % valid.shape[0] == 0)
-            and (mask.shape[1] % valid.shape[1] == 0)
-        ):
-            fy = mask.shape[0] // valid.shape[0]
-            fx = mask.shape[1] // valid.shape[1]
-            if fy == 1 and fx == 1:
-                valid = valid & (mask != 0)
-            else:
-                blocks = mask.reshape(valid.shape[0], fy, valid.shape[1], fx)
-                valid = valid & np.all(blocks != 0, axis=(1, 3))
-
-    return TifxyzMesh(x=x, y=y, z=z, valid=valid, scale=scale, meta=meta, name=root.name)
+            mesh.mask_pages = tuple(page.asarray() for page in tf.pages)
+        mask = mesh.mask_pages[0]
+        h, w = mesh.shape
+        if mask.ndim != 2 or mask.shape[0] % h or mask.shape[1] % w or mask.dtype != np.uint8:
+            raise ValueError("Expected uint8 mask page 0 at integer multiples of mesh dimensions")
+        blocks = mask.reshape(h, mask.shape[0] // h, w, mask.shape[1] // w)
+        hidden = np.any(blocks == 0, axis=(1, 3))
+        mesh.hidden = (hidden, np.column_stack([a[hidden] for a in (x, y, z)]))
+        mesh.valid = valid & ~hidden
+    return mesh
 
 
 def write_tifxyz(mesh: TifxyzMesh, output_dir: Path | str, write_mask: bool = False) -> Path:
     """Write a TifxyzMesh in VC3D-compatible float32 tifxyz format with updated meta.json."""
     out = Path(output_dir)
-    out.mkdir(parents=True, exist_ok=True)
-
-    x_out = np.where(mesh.valid, mesh.x, INVALID_SENTINEL).astype(np.float32)
-    y_out = np.where(mesh.valid, mesh.y, INVALID_SENTINEL).astype(np.float32)
-    z_out = np.where(mesh.valid, mesh.z, INVALID_SENTINEL).astype(np.float32)
-
-    tifffile.imwrite(out / "x.tif", x_out, compression="zlib")
-    tifffile.imwrite(out / "y.tif", y_out, compression="zlib")
-    tifffile.imwrite(out / "z.tif", z_out, compression="zlib")
-
-    if write_mask:
-        tifffile.imwrite(out / "mask.tif", (mesh.valid.astype(np.uint8) * 255), compression="zlib")
-
-    meta = mesh.update_metadata()
-    (out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists() and any(out.iterdir()):
+        raise FileExistsError(f"Choose an empty output directory to preserve existing files in {out}")
+    with tempfile.TemporaryDirectory(dir=out.parent, prefix=".sheetsnap-") as tmp:
+        _write_surface(mesh, Path(tmp), write_mask)
+        os.replace(tmp, out)
     return out
+
+
+def _write_surface(mesh: TifxyzMesh, out: Path, write_mask: bool):
+
+    import copy
+
+    obj = copy.copy(mesh)
+    obj.valid = mesh.valid & _valid_coordinates(mesh.x, mesh.y, mesh.z)
+    if mesh.hidden is not None and np.any(mesh.protected & obj.valid):
+        raise ValueError("Refusing to overwrite vertices excluded by mask.tif")
+    meta = obj.update_metadata()
+    meta["uuid"] = str(uuid.uuid4())
+    metadata = json.dumps(meta, indent=2, allow_nan=False) + "\n"
+    for i, (key, arr) in enumerate(zip("xyz", (mesh.x, mesh.y, mesh.z))):
+        values = np.where(obj.valid, arr, INVALID_SENTINEL).astype(np.float32)
+        if mesh.hidden is not None:
+            mask, hidden_xyz = mesh.hidden
+            values[mask] = hidden_xyz[:, i]
+        tifffile.imwrite(out / f"{key}.tif", values, compression="zlib")
+    if mesh.mask_pages:
+        with tifffile.TiffWriter(out / "mask.tif") as writer:
+            for page in mesh.mask_pages:
+                writer.write(page, compression="zlib", photometric="minisblack" if page.ndim == 2 else None)
+    elif write_mask:
+        tifffile.imwrite(out / "mask.tif", obj.valid.astype(np.uint8) * 255, compression="zlib")
+    (out / "meta.json").write_text(metadata, encoding="utf-8")
+    mesh.meta = meta
 
 
 def export_obj(mesh: TifxyzMesh, obj_path: Path | str) -> Path:
@@ -256,28 +284,22 @@ def export_obj(mesh: TifxyzMesh, obj_path: Path | str) -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
     h, w = mesh.shape
 
-    vid = np.full((h, w), -1, dtype=np.int64)
-    valid_rc = np.argwhere(mesh.valid)
-    vid[mesh.valid] = np.arange(1, len(valid_rc) + 1, dtype=np.int64)
-
-    lines = [f"# Exported by SheetSnap ({mesh.name})\n"]
-    for r, c in valid_rc:
-        lines.append(f"v {mesh.x[r, c]:.4f} {mesh.y[r, c]:.4f} {mesh.z[r, c]:.4f}\n")
-    for r, c in valid_rc:
-        u = c / max(w - 1, 1)
-        v = 1.0 - (r / max(h - 1, 1))
-        lines.append(f"vt {u:.6f} {v:.6f}\n")
-
-    quad_ok = mesh.valid[:-1, :-1] & mesh.valid[:-1, 1:] & mesh.valid[1:, :-1] & mesh.valid[1:, 1:]
-    for r, c in np.argwhere(quad_ok):
-        a = vid[r, c]
-        b = vid[r, c + 1]
-        d = vid[r + 1, c + 1]
-        e = vid[r + 1, c]
-        lines.append(f"f {a}/{a} {b}/{b} {e}/{e}\n")
-        lines.append(f"f {b}/{b} {d}/{d} {e}/{e}\n")
-
-    out.write_text("".join(lines), encoding="utf-8")
+    vid = np.cumsum(mesh.valid, dtype=np.int64).reshape(h, w)
+    with out.open("w", encoding="utf-8") as f:
+        f.write(f"# Exported by SheetSnap ({mesh.name})\n")
+        for r in range(h):
+            for c in np.flatnonzero(mesh.valid[r]):
+                f.write(f"v {mesh.x[r,c]:.4f} {mesh.y[r,c]:.4f} {mesh.z[r,c]:.4f}\n")
+        for r in range(h):
+            for c in np.flatnonzero(mesh.valid[r]):
+                f.write(f"vt {c/max(w-1,1):.6f} {1-r/max(h-1,1):.6f}\n")
+        for r in range(h-1):
+            for c in np.flatnonzero(mesh.valid[r,:-1] & mesh.valid[r+1,1:]):
+                a, b, d, e = vid[r,c], vid[r,c+1], vid[r+1,c+1], vid[r+1,c]
+                if mesh.valid[r,c+1]:
+                    f.write(f"f {a}/{a} {b}/{b} {d}/{d}\n")
+                if mesh.valid[r+1,c]:
+                    f.write(f"f {a}/{a} {d}/{d} {e}/{e}\n")
     return out
 
 
@@ -298,50 +320,40 @@ def export_vc3d_points_json(
     pts = np.asarray(points_xyz, dtype=np.float64).reshape(-1, 3)
     creation_ms = int(time.time() * 1000)
 
-    points_dict: Dict[str, Any] = {}
-    pt_id = 1
-    for px, py, pz in pts:
-        if not (np.isfinite(px) and np.isfinite(py) and np.isfinite(pz)):
-            continue
-        points_dict[str(pt_id)] = {
-            "id": pt_id,
-            "p": [float(px), float(py), float(pz)],
-            "creation_time": creation_ms,
-            "wind_a": None,
-        }
-        pt_id += 1
-
     raw_tags = metadata if metadata is not None else {"source": "vesuvius-sheetsnap"}
     tags_dict: Dict[str, str] = {str(k): str(v) for k, v in raw_tags.items()}
 
     # Matches volume-cartographer PointCollections::loadFromJSON schema (version "1", RFC-4122 uuid, 1-based IDs)
-    payload: Dict[str, Any] = {
-        "vc_pointcollections_json_version": "1",
-        "collections": {
-            "1": {
-                "id": 1,
-                "uuid": str(uuid.uuid4()),
-                "name": collection_name,
-                "color": [float(color_rgb[0]), float(color_rgb[1]), float(color_rgb[2])],
-                "points": points_dict,
-                "metadata": {"winding_is_absolute": False},
-                "tags": tags_dict,
-            }
-        },
+    header = {
+        "id": 1, "uuid": str(uuid.uuid4()), "name": collection_name,
+        "color": list(map(float, color_rgb)),
+        "metadata": {"winding_is_absolute": False}, "tags": tags_dict,
     }
-    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    with out.open("w", encoding="utf-8") as stream:
+        stream.write('{"vc_pointcollections_json_version":"1","collections":{"1":')
+        stream.write(json.dumps(header, allow_nan=False)[:-1] + ',"points":{')
+        pt_id = 0
+        for point in pts:
+            if not np.isfinite(point).all():
+                continue
+            if pt_id:
+                stream.write(",")
+            pt_id += 1
+            stream.write(f'\n"{pt_id}": ')
+            json.dump(dict(id=pt_id, p=point.tolist(), creation_time=creation_ms, wind_a=None), stream)
+        stream.write("}}}}\n")
     return out
 
 
 def _download_with_retry(url: str, timeout: int = 60, retries: int = 3, allow_missing: bool = False) -> Optional[bytes]:
     last_err: Optional[Exception] = None
     for attempt in range(max(1, retries)):
-        req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.3.1"})
+        req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.4.0"})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.read()
         except urllib.error.HTTPError as exc:
-            if allow_missing and exc.code in (403, 404):
+            if allow_missing and exc.code == 404:
                 return None
             if exc.code >= 500 or exc.code == 429:
                 last_err = exc
@@ -367,6 +379,19 @@ def fetch_s3_tifxyz(
     dest = Path(dest_dir)
     dest.mkdir(parents=True, exist_ok=True)
 
+    origin = f"{bucket_url.rstrip('/')}/{prefix}"
+    stamp = dest / ".source"
+    if stamp.exists() and stamp.read_text() != origin:
+        raise ValueError("Mesh cache belongs to a different source. Use a separate directory.")
+    if not stamp.exists() and any(dest.iterdir()):
+        raise FileExistsError("Cannot verify existing mesh cache. Choose an empty directory.")
+    stamp.write_text(origin)
+
+    def publish(file, data):
+        with tempfile.NamedTemporaryFile(dir=dest, delete=False) as tmp:
+            tmp.write(data)
+        os.replace(tmp.name, file)
+
     for fname in ("meta.json", "x.tif", "y.tif", "z.tif"):
         local_file = dest / fname
         if force or not local_file.exists():
@@ -374,14 +399,16 @@ def fetch_s3_tifxyz(
             data = _download_with_retry(url, timeout=60, retries=3, allow_missing=False)
             if data is None:
                 raise FileNotFoundError(f"Failed to download {url}")
-            local_file.write_bytes(data)
+            publish(local_file, data)
 
-    # Optional mask.tif (ignore 403/404 cleanly, retry transient timeouts)
+    # Optional mask.tif (ignore 404 cleanly, retry transient timeouts)
     mask_file = dest / "mask.tif"
     if force or not mask_file.exists():
         url = f"{bucket_url.rstrip('/')}/{prefix}/mask.tif"
         mask_data = _download_with_retry(url, timeout=30, retries=3, allow_missing=True)
         if mask_data is not None:
-            mask_file.write_bytes(mask_data)
+            publish(mask_file, mask_data)
+        elif force and mask_file.exists():
+            mask_file.unlink()
 
     return read_tifxyz(dest)

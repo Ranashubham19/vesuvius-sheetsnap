@@ -1,4 +1,4 @@
-"""Seamless tiled whole-scroll processing with raised-cosine overlap blending for low-RAM CPU execution."""
+"""Overlapping tiled whole-scroll processing with raised-cosine overlap blending for low-RAM CPU execution."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from .intersections import veto_crossings
 from .omezarr import OmeZarrVolume
 from .repair import RepairConfig, RepairResult, biharmonic_3d_bridge, find_fillable_holes, inpaint_holes_ct_guided
 from .solver import SnapConfig, SnapResult, snap_surface_global
@@ -23,25 +24,19 @@ class TileConfig:
     evict_cache_between_tiles: bool = True
     max_cache_chunks_per_tile: int = 96
 
+    def __post_init__(self):
+        if self.tile_size < 3 or not 0 <= self.overlap < self.tile_size:
+            raise ValueError("Need tile_size >= 3 and 0 <= overlap < tile_size")
+
 
 def _tile_ranges(length: int, tile_size: int, overlap: int) -> List[Tuple[int, int]]:
     """Generate covering [start, end) ranges with guaranteed overlap and clean tail alignment."""
     if length <= tile_size:
         return [(0, length)]
-    step = max(1, tile_size - overlap)
-    ranges: List[Tuple[int, int]] = []
-    start = 0
-    while True:
-        end = min(length, start + tile_size)
-        ranges.append((start, end))
-        if end >= length:
-            break
-        start += step
-        if length - start < tile_size:
-            ranges.append((max(0, length - tile_size), length))
-            break
-    # Deduplicate while preserving order
-    return list(dict.fromkeys(ranges))
+    step = tile_size - overlap
+    n = int(np.ceil((length - tile_size) / step))
+    starts = np.linspace(0, length - tile_size, n + 1, dtype=int)
+    return [(int(i), int(i + tile_size)) for i in starts]
 
 
 def _tile_blend_weights_1d(length: int, start: int, end: int, full_len: int, overlap: int) -> np.ndarray:
@@ -69,11 +64,11 @@ def snap_surface_tiled(
     surface_pred_volume: Optional[OmeZarrVolume] = None,
     progress_cb: Optional[Callable[[int, int, str], None]] = None,
 ) -> SnapResult:
-    """Run global non-crossing CT (or Hybrid CT + Neural) snapping across an entire full-scroll tifxyz mesh.
+    """Run CT (or Hybrid CT + Neural) snapping across an entire full-scroll tifxyz mesh.
 
     Processes overlapping UV tiles sequentially, blends tile displacements with raised-cosine
-    feathering across overlap bands (preventing visible tile seams), and optionally evicts
-    in-memory OME-Zarr chunks between tiles to keep RAM usage flat on 8 GB machines.
+    feathering across overlap bands (reducing seams), and optionally evicts
+    in-memory OME-Zarr chunks between tiles to bound the decoded chunk cache.
     """
     t0 = time.perf_counter()
     cfg = config or SnapConfig()
@@ -93,16 +88,16 @@ def snap_surface_tiled(
     c_ranges = _tile_ranges(w, tcfg.tile_size, tcfg.overlap)
     total_tiles = len(r_ranges) * len(c_ranges)
 
-    acc_dx = np.zeros((h, w), dtype=np.float64)
-    acc_dy = np.zeros((h, w), dtype=np.float64)
-    acc_dz = np.zeros((h, w), dtype=np.float64)
-    acc_off = np.zeros((h, w), dtype=np.float64)
-    acc_doff = np.zeros((h, w), dtype=np.float64)
-    acc_conf = np.zeros((h, w), dtype=np.float64)
-    acc_nx = np.zeros((h, w), dtype=np.float64)
-    acc_ny = np.zeros((h, w), dtype=np.float64)
-    acc_nz = np.zeros((h, w), dtype=np.float64)
-    acc_w = np.zeros((h, w), dtype=np.float64)
+    acc_dx = np.zeros((h, w), dtype=np.float32)
+    acc_dy = np.zeros((h, w), dtype=np.float32)
+    acc_dz = np.zeros((h, w), dtype=np.float32)
+    acc_off = np.zeros((h, w), dtype=np.float32)
+    acc_doff = np.zeros((h, w), dtype=np.float32)
+    acc_conf = np.zeros((h, w), dtype=np.float32)
+    acc_nx = np.zeros((h, w), dtype=np.float32)
+    acc_ny = np.zeros((h, w), dtype=np.float32)
+    acc_nz = np.zeros((h, w), dtype=np.float32)
+    acc_w = np.zeros((h, w), dtype=np.float32)
 
     tiles_processed = 0
     tiles_skipped = 0
@@ -159,6 +154,8 @@ def snap_surface_tiled(
     out_mesh.x = np.where(covered, mesh.x + acc_dx / denom, np.where(mesh.valid, mesh.x, -1.0)).astype(np.float32)
     out_mesh.y = np.where(covered, mesh.y + acc_dy / denom, np.where(mesh.valid, mesh.y, -1.0)).astype(np.float32)
     out_mesh.z = np.where(covered, mesh.z + acc_dz / denom, np.where(mesh.valid, mesh.z, -1.0)).astype(np.float32)
+    blocked = veto_crossings(mesh, out_mesh, neighbor_meshes)
+    acc_off[blocked] = 0.
     out_mesh.name = f"{mesh.name}_sheetsnap_tiled"
     out_mesh.update_metadata()
 
@@ -211,7 +208,7 @@ def inpaint_holes_tiled(
     """Whole-scroll tiled CT-guided biharmonic hole/stripe inpainting.
 
     Detects fillable holes/stripes globally across the full mesh, bridges each connected hole
-    component via localized C1 biharmonic solves, and CT-snaps repaired regions per tile with
+    component via localized discrete biharmonic solves, and CT-snaps repaired regions per tile with
     bounded memory.
     """
     t0 = time.perf_counter()
@@ -223,6 +220,8 @@ def inpaint_holes_tiled(
         if fill_mask is not None
         else find_fillable_holes(mesh.valid, max_hole_radius_cells=cfg.max_hole_radius_cells)
     )
+    if mesh.hidden is not None:
+        target_mask &= ~mesh.protected
     if not np.any(target_mask):
         return RepairResult(
             mesh=mesh.copy(),
@@ -244,7 +243,7 @@ def inpaint_holes_tiled(
             snap_whole_mesh=snap_whole_mesh,
         )
 
-    # 1. Global C1 biharmonic bridge across the sparse halo of holes (lightweight: only touches hole+3-cell halo!)
+    # 1. Global discrete biharmonic bridge across the sparse halo of holes
     bridge = biharmonic_3d_bridge(
         mesh,
         target_mask,
@@ -277,10 +276,10 @@ def inpaint_holes_tiled(
         # 2. Tiled CT snapping restricted only to tiles containing repaired hole cells
         r_ranges = _tile_ranges(h, tcfg.tile_size, tcfg.overlap)
         c_ranges = _tile_ranges(w, tcfg.tile_size, tcfg.overlap)
-        acc_dx = np.zeros((h, w), dtype=np.float64)
-        acc_dy = np.zeros((h, w), dtype=np.float64)
-        acc_dz = np.zeros((h, w), dtype=np.float64)
-        acc_w = np.zeros((h, w), dtype=np.float64)
+        acc_dx = np.zeros((h, w), dtype=np.float32)
+        acc_dy = np.zeros((h, w), dtype=np.float32)
+        acc_dz = np.zeros((h, w), dtype=np.float32)
+        acc_w = np.zeros((h, w), dtype=np.float32)
         tiles_repaired = 0
 
         for r0, r1 in r_ranges:
@@ -319,6 +318,7 @@ def inpaint_holes_tiled(
         out_mesh.x = np.where(upd, bridge.x + acc_dx / denom, bridge.x).astype(np.float32)
         out_mesh.y = np.where(upd, bridge.y + acc_dy / denom, bridge.y).astype(np.float32)
         out_mesh.z = np.where(upd, bridge.z + acc_dz / denom, bridge.z).astype(np.float32)
+        veto_crossings(bridge, out_mesh, neighbor_meshes)
         out_mesh.name = f"{mesh.name}_inpainted_tiled"
         out_mesh.update_metadata()
 

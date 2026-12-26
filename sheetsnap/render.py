@@ -31,8 +31,8 @@ def upsample_mesh_coords(mesh: TifxyzMesh, factor: int) -> Tuple[np.ndarray, np.
     # A bilinear cell is valid iff all 4 corner grid cells are valid (matching VC3D quad validity)
     r0 = np.floor(grid_r).astype(np.int64)
     c0 = np.floor(grid_c).astype(np.int64)
-    r1 = np.minimum(r0 + 1, h - 1)
-    c1 = np.minimum(c0 + 1, w - 1)
+    r1 = np.ceil(grid_r).astype(np.int64)
+    c1 = np.ceil(grid_c).astype(np.int64)
     v_up = mesh.valid[r0, c0] & mesh.valid[r0, c1] & mesh.valid[r1, c0] & mesh.valid[r1, c1]
 
     coords = np.stack([grid_r, grid_c], axis=0)
@@ -286,7 +286,7 @@ def save_snapping_comparison_figure(
         for sp in ax.spines.values():
             sp.set_edgecolor("#444444")
 
-    # Bottom full-width XY CT cross-section showing surface contours (proving zero sheet jumping)
+    # Bottom full-width XY CT cross-section showing surface contours
     ax_xy = fig.add_subplot(gs[1, :])
     x0, x1, y0, y1 = bounds
     cmin, cmax = np.percentile(ct_slice, [2, 99]) if ct_slice.size > 0 else (0, 255)
@@ -294,36 +294,23 @@ def save_snapping_comparison_figure(
     # Rotate tall skinny cross-sections 90 degrees so they fill the wide bottom panel cleanly
     transpose_xy = ct_slice.shape[0] > 1.35 * ct_slice.shape[1]
     if transpose_xy:
-        ax_xy.imshow(ct_slice.T, cmap="gray", vmin=cmin, vmax=cmax, extent=[y0, y1, x1, x0], aspect="equal")
+        ax_xy.imshow(ct_slice.T, cmap="gray", vmin=cmin, vmax=cmax, extent=[y0-.5, y1-.5, x1-.5, x0-.5], aspect="equal")
     else:
-        ax_xy.imshow(ct_slice, cmap="gray", vmin=cmin, vmax=cmax, extent=[x0, x1, y1, y0], aspect="equal")
+        ax_xy.imshow(ct_slice, cmap="gray", vmin=cmin, vmax=cmax, extent=[x0-.5, x1-.5, y1-.5, y0-.5], aspect="equal")
 
-    palette = {
-        "Original": ("#4da6ff", 2.0, 0.85),
-        "Perturbed Input": ("#ff9933", 2.0, 0.85),
-        "Local Peak (raw)": ("#ff4444", 1.8, 0.85),
-        "Local Peak Snap": ("#ff4444", 1.8, 0.85),
-        "Local Peak (smoothed)": ("#ff9933", 2.0, 0.85),
-        "Geometric Harmonic": ("#ffcc00", 2.0, 0.90),
-        "Geometric Dist+Straight": ("#ff8800", 2.0, 0.90),
-        "SheetSnap (CT-only)": ("#ff5566", 2.0, 0.85),
-        "SheetSnap (Ours)": ("#00ff88", 2.4, 0.95),
-        "SheetSnap Hybrid (CT+m7)": ("#00ff88", 2.4, 0.95),
-        "Ground Truth": ("#ffffff", 1.6, 0.70),
-    }
-    default_colors = ["#4da6ff", "#ff4444", "#00ff88", "#ffcc00", "#ff66cc"]
+    default_colors = ["#50b6ff", "#ff6868", "#ffd053", "#40ff94", "#ed83ff", "#ffffff"]
     for idx, (label, (cx, cy)) in enumerate(contours.items()):
         if cx.size == 0:
             continue
-        col, sz, alpha = palette.get(label, (default_colors[idx % len(default_colors)], 2.0, 0.85))
+        col, sz, alpha = default_colors[idx % len(default_colors)], 2.1, 0.9
         if transpose_xy:
             ax_xy.scatter(cy, cx, s=sz**2, c=col, alpha=alpha, label=label, linewidths=0)
         else:
             ax_xy.scatter(cx, cy, s=sz**2, c=col, alpha=alpha, label=label, linewidths=0)
 
-    rot_tag = " [rotated 90° for display]" if transpose_xy else ""
+    rot_tag = " [axes swapped]" if transpose_xy else ""
     ax_xy.set_title(
-        f"XY CT Cross-Section at z = {z_slice}{rot_tag} (contours overlaid on raw synchrotron CT — verifies zero sheet jumping)",
+        f"XY CT Cross-Section at z = {z_slice}{rot_tag} · surface intersections",
         color="white",
         fontsize=11,
         fontweight="bold",

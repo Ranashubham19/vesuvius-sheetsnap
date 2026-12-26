@@ -1,0 +1,17 @@
+{
+  "bucket": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com",
+  "meshes": {
+    "w025": "PHerc0139/segments/20250108000000-w025_2025010863/mesh/20250108000000-on-20250728140407-9.362um.tifxyz",
+    "w026": "PHerc0139/segments/20250108000001-w026_2025010854/mesh/20250108000001-on-20250728140407-9.362um.tifxyz",
+    "w058": "PHerc1447/segments/20260928183143-w058/mesh/20260928183143-on-20250521151220-8.64um.tifxyz",
+    "w012": "PHerc1667/segments/20251206103305-w012_20251206103305555_flatboi/mesh/20251206103305-on-20251217075048-2.399um-t2.tifxyz",
+    "paris4": "PHercParis4/segments/20260623143441-w038-045/mesh/20260623143441-on-20260411134726-2.4um.tifxyz"
+  },
+  "volumes": {
+    "w025": "PHerc0139/volumes/20250728140407-9.362um-1.2m-113keV-masked.zarr",
+    "m7": "PHerc0139/representations/predictions/surfaces/20250728140407-surface-20260413222639-surface-m7-L0-th0.2.zarr",
+    "w058": "PHerc1447/volumes/20250521151220-8.640um-1.2m-116keV-masked.zarr",
+    "w012": "PHerc1667/volumes/20251217075048-2.399um-0.2m-78keV-masked.zarr",
+    "paris4": "PHercParis4/volumes/20260411134726-2.400um-0.2m-78keV-masked.zarr"
+  }
+}

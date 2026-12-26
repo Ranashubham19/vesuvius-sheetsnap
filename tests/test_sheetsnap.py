@@ -260,7 +260,7 @@ def test_sheet_switch_detection_and_unjumping(tmp_path: Path) -> None:
     assert after_rmse < 0.85, f"Expected sheet-switch un-jump < 0.85 vx RMSE, got {after_rmse:.3f}"
 
 
-def test_resolution_invariance_at_2um(tmp_path: Path) -> None:
+def test_profile_alignment_at_2um(tmp_path: Path) -> None:
     """Verify physical-resolution normalization allows larger voxel displacements at 2.4 um without over-anchoring."""
     vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=False)
     # Simulate 2.4 um scan label with a 3.5-voxel drift (~8.4 um)
@@ -288,7 +288,7 @@ def test_resolution_invariance_at_2um(tmp_path: Path) -> None:
     assert rmse < 0.85, f"Expected resolution-invariant 2.4 um recovery < 0.85 vx, got {rmse:.3f}"
 
 
-def test_tiled_snapping_seamless_agreement(tmp_path: Path) -> None:
+def test_tiled_snapping_agreement(tmp_path: Path) -> None:
     """Verify multi-tile raised-cosine snapping matches single-tile accuracy without seam artifacts."""
     vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=True)
     cx, cy = 64.0, 64.0
@@ -412,7 +412,7 @@ def test_tiled_inpaint_and_vc3d_points_export(tmp_path: Path) -> None:
     assert "creation_time" in col1["points"]["1"] and "wind_a" in col1["points"]["1"]
 
 
-def test_steelman_baselines_dist_straight_and_smoothed_peak(tmp_path: Path) -> None:
+def test_geometric_baselines_dist_straight_and_smoothed_peak(tmp_path: Path) -> None:
     """Verify faithful Python DistLoss+StraightLoss geometric port and smoothed local peak baseline run cleanly."""
     vol, gt, outer_nbr = _make_synthetic_zarr_scroll(tmp_path, brighter_neighbor=True, add_mineral_specks=False)
 
@@ -447,7 +447,7 @@ def test_steelman_baselines_dist_straight_and_smoothed_peak(tmp_path: Path) -> N
 
 
 def test_vc3d_multipage_2x_mask_and_negative_coord_validity(tmp_path: Path) -> None:
-    """Verify exact vc_reader C++ rules: multi-page 2x mask.tif, negative coordinate invalidation, and border clamping."""
+    """Check supported vc_reader cases: multi-page 2x mask.tif, negative coordinate invalidation, and border clamping."""
     import tifffile
     from sheetsnap.cli import main as cli_main
 

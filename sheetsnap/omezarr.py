@@ -5,6 +5,10 @@ from __future__ import annotations
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 import gzip
+import hashlib
+import os
+import tempfile
+from threading import Lock
 import json
 from pathlib import Path
 from typing import Dict, Optional, Sequence, Tuple
@@ -31,21 +35,30 @@ class OmeZarrVolume:
         max_cache_chunks: int = 128,
         disk_cache_dir: Optional[Path | str] = None,
         max_workers: int = 6,
+        max_disk_cache_bytes: int = 4 * 1024**3,
     ) -> None:
         self.source = str(source).rstrip("/")
         self.is_remote = self.source.startswith("http://") or self.source.startswith("https://")
         self.level = int(level)
         self.max_cache_chunks = int(max_cache_chunks)
         self.max_workers = int(max_workers)
-        self.disk_cache_dir = Path(disk_cache_dir) if disk_cache_dir is not None else None
+        if self.level < 0 or min(self.max_workers, self.max_cache_chunks) < 1:
+            raise ValueError("Level must be nonnegative and cache and worker limits positive")
+        if not self.is_remote:
+            self.source = str(Path(source).resolve())
+        self._lock = Lock()
+        self.disk_hits = self.bytes_read = self.source_reads = 0
+        self.max_disk_cache_bytes = max_disk_cache_bytes
+        self._load_metadata(voxel_size_um)
+        digest = hashlib.sha256(f"{self.source}/{self.level}".encode() + self._header).hexdigest()
+        self.disk_cache_dir = Path(disk_cache_dir) / digest if disk_cache_dir is not None else None
         if self.disk_cache_dir is not None:
             self.disk_cache_dir.mkdir(parents=True, exist_ok=True)
+            self._disk_used = sum(f.stat().st_size for f in self.disk_cache_dir.glob("*.raw"))
 
         self._cache: "OrderedDict[Tuple[int, int, int], np.ndarray]" = OrderedDict()
         self.chunks_fetched = 0
         self.cache_hits = 0
-
-        self._load_metadata(voxel_size_um)
 
     def _read_bytes(self, rel_path: str, timeout: int = 30, retries: int = 3) -> Optional[bytes]:
         if self.is_remote:
@@ -54,12 +67,12 @@ class OmeZarrVolume:
             url = f"{self.source}/{rel_path.lstrip('/')}"
             last_err: Optional[Exception] = None
             for attempt in range(max(1, retries)):
-                req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.3.1"})
+                req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.4.0"})
                 try:
                     with urllib.request.urlopen(req, timeout=timeout) as resp:
                         return resp.read()
                 except urllib.error.HTTPError as exc:
-                    if exc.code in (403, 404):
+                    if exc.code == 404:
                         return None
                     if exc.code >= 500 or exc.code == 429:
                         last_err = exc
@@ -79,6 +92,10 @@ class OmeZarrVolume:
         zarray_bytes = self._read_bytes(f"{self.level}/.zarray")
         if zarray_bytes is not None:
             meta = json.loads(zarray_bytes.decode("utf-8"))
+            self._header = zarray_bytes
+            if meta.get("filters") or meta.get("zarr_format") != 2:
+                raise ValueError("Expected unfiltered Zarr v2 metadata")
+            self._key_prefix = ""
             self.zarr_format = 2
             self.shape = tuple(int(s) for s in meta["shape"])
             self.chunks = tuple(int(c) for c in meta["chunks"])
@@ -93,64 +110,67 @@ class OmeZarrVolume:
             if z3_bytes is None:
                 raise FileNotFoundError(f"Could not find OME-Zarr metadata at {self.source}/{self.level}")
             meta = json.loads(z3_bytes.decode("utf-8"))
+            self._header = z3_bytes
+            if meta["chunk_grid"]["name"] != "regular" or meta.get("zarr_format") != 3:
+                raise ValueError("Expected regular Zarr v3 grid")
             self.zarr_format = 3
             self.shape = tuple(int(s) for s in meta["shape"])
             self.chunks = tuple(int(c) for c in meta["chunk_grid"]["configuration"]["chunk_shape"])
             self.dtype = np.dtype(meta["data_type"])
             self.fill_value = meta.get("fill_value", 0) or 0
             self.order = "C"
-            self.dimension_separator = "/"
+            enc = meta.get("chunk_key_encoding", {"name": "default"})
+            if enc["name"] not in ("default", "v2"):
+                raise ValueError("Unsupported Zarr v3 key encoding")
+            default = enc["name"] == "default"
+            self.dimension_separator = enc.get("configuration", {}).get("separator", "/" if default else ".")
+            self._key_prefix = "c" + self.dimension_separator if default else ""
+            codecs = meta["codecs"]
+            if not codecs or codecs[0]["name"] != "bytes" or len(codecs) > 2:
+                raise ValueError("Expected bytes and at most one compression codec")
+            endian = codecs[0].get("configuration", {}).get("endian", "little")
+            if endian not in ("big", "little"):
+                raise ValueError("Unknown byte order")
+            self.dtype = self.dtype.newbyteorder(">" if endian == "big" else "<")
             self.compressor = None
-            for codec in meta.get("codecs", []):
-                if codec.get("name") in ("gzip", "zstd", "blosc"):
-                    self.compressor = {"id": codec["name"], **codec.get("configuration", {})}
+            if len(codecs) == 2:
+                self.compressor = {"id": codecs[1]["name"], **codecs[1].get("configuration", {})}
 
-        if len(self.shape) != 3:
-            raise ValueError(f"Expected 3D (z, y, x) OME-Zarr volume, got shape {self.shape}")
-
-        self.voxel_size_um = voxel_size_um
-        if self.voxel_size_um is None:
-            self.voxel_size_um = self._infer_voxel_size_um()
+        if self.compressor and self.compressor.get("id") not in ("blosc", "zstd", "gzip", "zlib"):
+            raise ValueError("Unsupported compression")
+        if (len(self.shape) != 3 or len(self.chunks) != 3 or min(*self.shape, *self.chunks) < 1
+                or self.dtype.kind not in "uif" or self.order not in ("C", "F")
+                or self.dimension_separator not in ("/", ".")):
+            raise ValueError("Expected numeric 3D ZYX CT volume")
+        self.voxel_size_um = voxel_size_um if voxel_size_um is not None else self._infer_voxel_size_um()
+        if not np.isfinite(self.voxel_size_um) or self.voxel_size_um <= 0:
+            raise ValueError("Expected finite positive voxel size")
 
     def _infer_voxel_size_um(self) -> float:
         import re
 
-        # 1. Check .zattrs multiscale coordinateTransformations & axis units
-        pyramid_factor = float(2 ** self.level)
-        zattrs_bytes = self._read_bytes(".zattrs")
-        if zattrs_bytes is not None:
-            try:
-                attrs = json.loads(zattrs_bytes.decode("utf-8"))
-                ms = attrs.get("multiscales", [])
-                if ms:
-                    axes = ms[0].get("axes", [])
-                    has_um_unit = any(
-                        str(ax.get("unit", "")).lower() in ("micrometer", "micrometers", "um", "µm")
-                        for ax in axes
-                    )
-                    for ds in ms[0].get("datasets", []):
-                        if str(ds.get("path")) == str(self.level):
-                            for tf in ds.get("coordinateTransformations", []):
-                                if tf.get("type") == "scale" and tf.get("scale"):
-                                    val = float(tf["scale"][0])
-                                    if has_um_unit and val > 0.1:
-                                        return val
-                                    if val >= 1.0:
-                                        pyramid_factor = val
-            except Exception:
-                pass
-
-        # 2. Parse physical voxel size (e.g. "-2.403um-" or "-9.362um-") from path/URL
+        raw = self._read_bytes(".zattrs" if self.zarr_format == 2 else "zarr.json")
+        attrs = json.loads(raw) if raw else {}
+        if self.zarr_format == 3:
+            attrs = attrs.get("attributes", {})
+            attrs = attrs.get("ome", attrs)
+        ms = attrs.get("multiscales", [{}])[0]
+        axes = ms.get("axes", [])
+        units = ("micrometer", "micrometers", "um", "µm")
+        for ds in ms.get("datasets", []):
+            if str(ds.get("path")) != str(self.level):
+                continue
+            for tf in ds.get("coordinateTransformations", []):
+                if tf["type"] == "scale" and axes and all(isinstance(a, dict) and a.get("unit") in units for a in axes):
+                    if not np.allclose(tf["scale"], tf["scale"][0]):
+                        raise ValueError("Expected isotropic CT voxels")
+                    return float(tf["scale"][0])
         m = re.search(r"(\d+(?:\.\d+)?)um", self.source)
-        if m:
-            return float(m.group(1)) * pyramid_factor
-        return 7.91 * pyramid_factor
+        return (float(m.group(1)) if m else 7.91) * (2 ** self.level)
 
     def _chunk_rel_path(self, cz: int, cy: int, cx: int) -> str:
-        if self.zarr_format == 3:
-            return f"{self.level}/c/{cz}/{cy}/{cx}"
         sep = self.dimension_separator
-        return f"{self.level}/{cz}{sep}{cy}{sep}{cx}"
+        return f"{self.level}/{self._key_prefix}{cz}{sep}{cy}{sep}{cx}"
 
     def _decode_chunk(self, raw: Optional[bytes]) -> np.ndarray:
         if raw is None:
@@ -164,40 +184,41 @@ class OmeZarrVolume:
             elif cid == "zlib":
                 data = zlib.decompress(raw)
             elif cid == "blosc":
-                import numcodecs
-                codec = numcodecs.get_codec(self.compressor)
-                data = codec.decode(raw)
+                from numcodecs import Blosc
+                data = Blosc().decode(raw)
             elif cid == "zstd":
-                import numcodecs
-                codec = numcodecs.get_codec(self.compressor)
-                data = codec.decode(raw)
+                from numcodecs import Zstd
+                data = Zstd().decode(raw)
             else:
-                import numcodecs
-                codec = numcodecs.get_codec(self.compressor)
-                data = codec.decode(raw)
+                raise ValueError("Unsupported compression")
 
         arr = np.frombuffer(data, dtype=self.dtype)
-        expected = int(np.prod(self.chunks))
-        if arr.size != expected:
-            # Handle partial edge chunks gracefully if truncated
-            padded = np.full(expected, self.fill_value, dtype=self.dtype)
-            padded[: min(arr.size, expected)] = arr[: min(arr.size, expected)]
-            arr = padded
+        if arr.size != int(np.prod(self.chunks)):
+            raise ValueError(f"Invalid decoded chunk length {arr.size} for {self.chunks}")
         return arr.reshape(self.chunks, order=self.order)
 
     def _load_chunk_uncached(self, key: Tuple[int, int, int]) -> np.ndarray:
-        cz, cy, cx = key
-        disk_path: Optional[Path] = None
+        path = None
         if self.disk_cache_dir is not None:
-            disk_path = self.disk_cache_dir / f"L{self.level}_{cz}_{cy}_{cx}.raw"
-            if disk_path.exists():
-                raw = disk_path.read_bytes()
-                return self._decode_chunk(raw if len(raw) > 0 else None)
-
-        raw = self._read_bytes(self._chunk_rel_path(cz, cy, cx))
-        if disk_path is not None:
-            disk_path.write_bytes(raw if raw is not None else b"")
-        return self._decode_chunk(raw)
+            path = self.disk_cache_dir / ("%d_%d_%d.raw" % key)
+            if path.exists():
+                cached = path.read_bytes()
+                if hashlib.sha256(cached[32:]).digest() == cached[:32]:
+                    with self._lock:
+                        self.disk_hits += 1
+                    return self._decode_chunk(cached[32:])
+        raw = self._read_bytes(self._chunk_rel_path(*key))
+        arr = self._decode_chunk(raw)
+        with self._lock:
+            self.source_reads += 1
+            self.bytes_read += len(raw) if raw else 0
+            if path is not None and raw is not None and self._disk_used + len(raw) + 32 <= self.max_disk_cache_bytes:
+                with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+                    f.write(hashlib.sha256(raw).digest())
+                    f.write(raw)
+                os.replace(f.name, path)
+                self._disk_used += len(raw) + 32
+        return arr
 
     def get_chunk(self, cz: int, cy: int, cx: int) -> np.ndarray:
         key = (int(cz), int(cy), int(cx))
@@ -216,25 +237,26 @@ class OmeZarrVolume:
     def trim_cache(self, max_chunks: Optional[int] = None) -> None:
         """Bound in-memory LRU cache size while preserving hot overlapping-tile chunks."""
         if max_chunks is not None:
-            self.max_cache_chunks = max(1, int(max_chunks))
+            self.max_cache_chunks = min(self.max_cache_chunks, max(1, int(max_chunks)))
         while len(self._cache) > self.max_cache_chunks:
             self._cache.popitem(last=False)
 
     def prefetch_chunks(self, chunk_keys: Sequence[Tuple[int, int, int]]) -> None:
-        missing = [k for k in dict.fromkeys(chunk_keys) if k not in self._cache]
-        if not missing:
-            return
-        if self.is_remote and self.max_workers > 1 and len(missing) > 1:
-            with ThreadPoolExecutor(max_workers=min(self.max_workers, len(missing))) as pool:
-                results = list(pool.map(self._load_chunk_uncached, missing))
-            for k, arr in zip(missing, results):
-                self.chunks_fetched += 1
-                self._cache[k] = arr
-                if len(self._cache) > self.max_cache_chunks:
-                    self._cache.popitem(last=False)
-        else:
-            for k in missing:
-                self.get_chunk(*k)
+        keys = list(dict.fromkeys(chunk_keys))
+        batch = min(self.max_cache_chunks, self.max_workers)
+        with ThreadPoolExecutor(max_workers=batch) as pool:
+            for start in range(0, len(keys), batch):
+                group = keys[start:start + batch]
+                missing = []
+                for key in group:
+                    if key in self._cache:
+                        self._cache.move_to_end(key)
+                    else:
+                        missing.append(key)
+                for key, arr in zip(missing, pool.map(self._load_chunk_uncached, missing)):
+                    self.chunks_fetched += 1
+                    self._cache[key] = arr
+                    self.trim_cache()
 
     def read_box(self, z0: int, z1: int, y0: int, y1: int, x0: int, x1: int) -> np.ndarray:
         """Read a 3D subvolume [z0:z1, y0:y1, x0:x1] (zero-padded outside bounds)."""
@@ -256,7 +278,6 @@ class OmeZarrVolume:
             for cy in range(vy0 // cy_s, (vy1 - 1) // cy_s + 1)
             for cx in range(vx0 // cx_s, (vx1 - 1) // cx_s + 1)
         ]
-        self.prefetch_chunks(keys)
 
         for cz, cy, cx in keys:
             chunk = self.get_chunk(cz, cy, cx)
@@ -282,7 +303,14 @@ class OmeZarrVolume:
         x = np.asarray(x, dtype=np.float64)
         y = np.asarray(y, dtype=np.float64)
         z = np.asarray(z, dtype=np.float64)
+        x, y, z = np.broadcast_arrays(x, y, z)
         orig_shape = x.shape
+        if x.size > 262144:
+            result = np.empty(x.size, dtype=np.float32)
+            for start in range(0, x.size, 262144):
+                section = slice(start, start + 262144)
+                result[section] = self.sample_trilinear(*(v.flat[section] for v in (x, y, z)))
+            return result.reshape(orig_shape)
 
         xf = x.ravel()
         yf = y.ravel()
@@ -295,11 +323,11 @@ class OmeZarrVolume:
             & np.isfinite(yf)
             & np.isfinite(zf)
             & (xf >= 0.0)
-            & (xf <= sx - 1.0001)
+            & (xf <= sx - 1)
             & (yf >= 0.0)
-            & (yf <= sy - 1.0001)
+            & (yf <= sy - 1)
             & (zf >= 0.0)
-            & (zf <= sz - 1.0001)
+            & (zf <= sz - 1)
         )
         if not np.any(in_bounds):
             return out.reshape(orig_shape)
@@ -314,58 +342,32 @@ class OmeZarrVolume:
         dy = (yv - y0).astype(np.float32)
         dz = (zv - z0).astype(np.float32)
 
-        cz_s, cy_s, cx_s = self.chunks
-
-        # Collect all unique chunks required across the 8 corners of trilinear interpolation
-        needed_chunks: set[Tuple[int, int, int]] = set()
-        for oz in (0, 1):
-            cz_arr = (z0 + oz) // cz_s
-            for oy in (0, 1):
-                cy_arr = (y0 + oy) // cy_s
-                for ox in (0, 1):
-                    cx_arr = (x0 + ox) // cx_s
-                    packed = np.unique(
-                        np.stack([cz_arr, cy_arr, cx_arr], axis=-1), axis=0
-                    )
-                    for row in packed:
-                        needed_chunks.add((int(row[0]), int(row[1]), int(row[2])))
-
-        # Ensure cache is large enough to hold the active working set without thrashing
-        if len(needed_chunks) > self.max_cache_chunks:
-            self.max_cache_chunks = len(needed_chunks) + 16
-        self.prefetch_chunks(sorted(needed_chunks))
-
-        def _gather_corner(zz: np.ndarray, yy: np.ndarray, xx: np.ndarray) -> np.ndarray:
-            vals = np.empty(zz.shape[0], dtype=np.float32)
-            cz_a = zz // cz_s
-            cy_a = yy // cy_s
-            cx_a = xx // cx_s
-            lz = zz - cz_a * cz_s
-            ly = yy - cy_a * cy_s
-            lx = xx - cx_a * cx_s
-
-            # Group points by chunk key via lexicographical sort
-            key_code = (cz_a * 1000003 + cy_a) * 1000003 + cx_a
-            order = np.argsort(key_code)
-            sorted_codes = key_code[order]
-            splits = np.flatnonzero(np.diff(sorted_codes)) + 1
-            starts = np.concatenate(([0], splits))
-            ends = np.concatenate((splits, [len(order)]))
-            for s, e in zip(starts, ends):
-                grp = order[s:e]
-                c_arr = self.get_chunk(int(cz_a[grp[0]]), int(cy_a[grp[0]]), int(cx_a[grp[0]]))
-                vals[grp] = c_arr[lz[grp], ly[grp], lx[grp]]
-            return vals
-
-        c000 = _gather_corner(z0, y0, x0)
-        c001 = _gather_corner(z0, y0, x0 + 1)
-        c010 = _gather_corner(z0, y0 + 1, x0)
-        c011 = _gather_corner(z0, y0 + 1, x0 + 1)
-        c100 = _gather_corner(z0 + 1, y0, x0)
-        c101 = _gather_corner(z0 + 1, y0, x0 + 1)
-        c110 = _gather_corner(z0 + 1, y0 + 1, x0)
-        c111 = _gather_corner(z0 + 1, y0 + 1, x0 + 1)
-
+        # Sort all corners together. Gather a bounded group before evicting
+        # any of its chunks. Neither the query nor prefetch can enlarge the LRU.
+        sizes = np.asarray(self.chunks)[:, None]
+        grid = tuple((n + c - 1) // c for n, c in zip(self.shape, self.chunks))
+        points = np.stack((z0, y0, x0))
+        corners = np.asarray(list(np.ndindex(2, 2, 2))).T
+        codes = np.empty((8, idx.size), dtype=np.int64)
+        limit = np.asarray(self.shape)[:, None] - 1
+        for i in range(8):
+            loc = np.minimum(points + corners[:, i, None], limit)
+            codes[i] = np.ravel_multi_index(tuple(loc // sizes), grid)
+        order = np.argsort(codes.ravel(), kind="stable")
+        ordered = codes.ravel()[order]
+        edges = np.r_[0, np.flatnonzero(np.diff(ordered)) + 1, len(order)]
+        keys = list(zip(*np.unravel_index(ordered[edges[:-1]], grid)))
+        values = np.empty(order.size, dtype=np.float32)
+        batch = min(self.max_workers, self.max_cache_chunks)
+        for start in range(0, len(keys), batch):
+            group = keys[start:start + batch]
+            self.prefetch_chunks(group)
+            for i, key in enumerate(group, start):
+                grp = order[edges[i]:edges[i+1]]
+                corner, point = np.divmod(grp, idx.size)
+                loc = np.minimum(points[:, point] + corners[:, corner], limit)
+                values[grp] = self.get_chunk(*key)[tuple(loc % sizes)]
+        c000, c001, c010, c011, c100, c101, c110, c111 = values.reshape(8, -1)
         c00 = c000 * (1.0 - dx) + c001 * dx
         c01 = c010 * (1.0 - dx) + c011 * dx
         c10 = c100 * (1.0 - dx) + c101 * dx

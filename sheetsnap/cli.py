@@ -17,7 +17,7 @@ from .render import (
     render_surface_volume,
     save_snapping_comparison_figure,
 )
-from .repair import RepairConfig, detect_and_fix_sheet_switches
+from .repair import recurring_stripes, RepairConfig, detect_and_fix_sheet_switches
 from .solver import SnapConfig
 from .tifxyz_io import export_obj, export_vc3d_points_json, read_tifxyz, write_tifxyz
 from .tiled import TileConfig, inpaint_holes_tiled, snap_surface_tiled
@@ -37,18 +37,20 @@ def _load_mesh(path: str, crop: Optional[tuple[int, int, int, int]], upsample: i
     if crop is not None:
         mesh = mesh.crop(*crop)
     if upsample > 1:
+        if mesh.valid.size * upsample**2 > 1_000_000:
+            raise ValueError("Apply --crop before large untiled upsampling")
         mesh = mesh.upsample(upsample)
     return mesh
 
 
-def _add_common_args(subparser: argparse.ArgumentParser) -> None:
+def _add_common_args(subparser: argparse.ArgumentParser, require_volume: bool = True) -> None:
     subparser.add_argument("--mesh", required=True, help="Input tifxyz directory.")
-    subparser.add_argument("--volume", required=True, help="OME-Zarr directory or HTTPS S3 URL.")
+    subparser.add_argument("--volume", required=require_volume, help="OME-Zarr directory or HTTPS S3 URL.")
     subparser.add_argument("--out", required=True, help="Output tifxyz directory.")
     subparser.add_argument("--neighbor", action="append", default=[], help="Optional adjacent winding tifxyz directory (repeatable).")
     subparser.add_argument("--surface-pred", type=str, default=None, help="Optional neural surface-prediction OME-Zarr (e.g. surface_m7 / surface_recto).")
     subparser.add_argument("--surface-pred-weight", type=float, default=0.55, help="Fusion weight for --surface-pred in [0, 1] (default: 0.55).")
-    subparser.add_argument("--level", type=int, default=0, help="OME-Zarr multiscale pyramid level (default: 0).")
+    subparser.add_argument("--level", type=int, default=0, help="Mesh CLI accepts level 0 only.")
     subparser.add_argument("--voxel-size-um", type=float, default=None, help="Override physical voxel size in micrometers (auto-inferred from OME-Zarr metadata/URL by default).")
     subparser.add_argument("--crop", type=str, default=None, help="Optional UV crop 'r0,r1,c0,c1'.")
     subparser.add_argument("--upsample", type=int, default=1, help="Optional integer UV sub-grid densification factor (default: 1).")
@@ -63,7 +65,7 @@ def _add_common_args(subparser: argparse.ArgumentParser) -> None:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="sheetsnap",
-        description="CPU-only CT-guided (and Hybrid CT + Neural) global non-crossing surface snapping & whole-scroll hole/stripe inpainting for Vesuvius tifxyz meshes.",
+        description="CPU-only CT-guided (and Hybrid CT + Neural) surface refinement and hole/stripe inpainting for Vesuvius tifxyz meshes.",
     )
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -76,9 +78,12 @@ def build_parser() -> argparse.ArgumentParser:
     s_snap.add_argument("--compare-fig", type=str, default=None, help="Optional side-by-side comparison PNG path.")
 
     # 2. inpaint
-    s_inp = sub.add_parser("inpaint", help="Inpaint invalid -1 holes/stripes via C1 biharmonic bridge + CT/Hybrid snapping (supports tiled whole-scroll).")
-    _add_common_args(s_inp)
+    s_inp = sub.add_parser("inpaint", help="Inpaint invalid -1 holes/stripes via discrete biharmonic bridge + CT/Hybrid snapping (supports tiled whole-scroll).")
+    _add_common_args(s_inp, require_volume=False)
     s_inp.add_argument("--max-hole-radius", type=int, default=12, help="Max fillable hole/stripe radius in UV cells.")
+    s_inp.add_argument("--stripe-width", type=int, help="Only fill recurring flanked horizontal gaps of exactly this width.")
+    s_inp.add_argument("--geometry-only", action="store_true", help="Bridge only. No volume or CT sampling.")
+    s_inp.add_argument("--sheet-thickness-um", type=float, default=55.0)
     s_inp.add_argument("--radius", type=float, default=8.0, help="CT snapping normal search radius in voxels.")
     s_inp.add_argument("--snap-whole", action="store_true", help="Also globally snap the entire mesh after bridging.")
     s_inp.add_argument("--compare-fig", type=str, default=None)
@@ -93,10 +98,27 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    geom = getattr(args, "geometry_only", False)
+    if not geom and not args.volume:
+        parser.error("--volume is required unless using --geometry-only")
+    if geom and (args.compare_fig or args.surface_pred or args.snap_whole or args.neighbor):
+        parser.error("--geometry-only cannot use CT comparisons, snapping or neighbor constraints")
+    if args.level != 0:
+        parser.error("Only level 0 is supported for level-0 mesh coordinates. Resample explicitly before use.")
+    if Path(args.mesh).resolve() == Path(args.out).resolve():
+        parser.error("Use a separate output directory to preserve the original")
+    if Path(args.out).is_dir() and any(Path(args.out).iterdir()):
+        parser.error("Choose a new or empty output directory")
+    if args.upsample < 1 or not 0 <= args.surface_pred_weight <= 1:
+        parser.error("Expected positive upsampling and prediction weight between 0 and 1")
     crop = _parse_crop(args.crop)
     mesh = _load_mesh(args.mesh, crop, upsample=args.upsample)
-    vol = OmeZarrVolume(args.volume, level=args.level, voxel_size_um=args.voxel_size_um, disk_cache_dir=args.cache_dir)
+    large = mesh.valid.size > 1_000_000
+    if large and (getattr(args, "compare_fig", None) or args.cmd == "fix-switches"):
+        parser.error("Full-grid rendering and switch detection require a smaller --crop")
+    vol = None if geom else OmeZarrVolume(args.volume, level=args.level, voxel_size_um=args.voxel_size_um, disk_cache_dir=args.cache_dir)
     pred_cache = (Path(args.cache_dir) / "surface_pred") if args.cache_dir else None
     pred_vol = (
         OmeZarrVolume(args.surface_pred, level=args.level, voxel_size_um=args.voxel_size_um, disk_cache_dir=pred_cache)
@@ -135,8 +157,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 metadata={"threshold_vx": thr, "mesh": res.mesh.name},
             )
 
-        orig_align = compute_surface_ct_alignment(mesh, vol)
-        snap_align = compute_surface_ct_alignment(res.mesh, vol)
+        orig_align = None if large else compute_surface_ct_alignment(mesh, vol)
+        snap_align = None if large else compute_surface_ct_alignment(res.mesh, vol)
         summary = {"snap_stats": res.stats, "before": orig_align, "after": snap_align}
 
         if args.compare_fig:
@@ -165,10 +187,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
 
     if args.cmd == "inpaint":
+        mask, starts = (recurring_stripes(mesh.valid, args.stripe_width)
+                        if args.stripe_width is not None else (None, None))
         rcfg = RepairConfig(
+            use_ct_snap=not geom,
             max_hole_radius_cells=args.max_hole_radius,
             snap_config=SnapConfig(
-                profile=SheetProfileConfig(search_radius_vx=args.radius),
+                profile=SheetProfileConfig(search_radius_vx=args.radius, sheet_thickness_um=args.sheet_thickness_um),
                 surface_pred_weight=args.surface_pred_weight,
             ),
         )
@@ -179,6 +204,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             tile_config=tcfg,
             neighbor_meshes=neighbors or None,
             surface_pred_volume=pred_vol,
+            fill_mask=mask,
             snap_whole_mesh=args.snap_whole,
         )
         write_tifxyz(res.mesh, args.out, write_mask=args.write_mask)
@@ -214,6 +240,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                 contours=contours,
                 out_path=args.compare_fig,
             )
+        if starts is not None:
+            res.stats["stripe_starts"] = starts
+        if vol is not None:
+            res.stats.update(source_reads=vol.source_reads, bytes_read=vol.bytes_read, disk_hits=vol.disk_hits)
         print(json.dumps(res.stats, indent=2))
         return 0
 

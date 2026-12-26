@@ -1,0 +1,36 @@
+"""Compare a fresh run with the committed benchmark snapshot."""
+import json
+import math
+import subprocess
+from report import DOC, ROOT
+
+
+def compare(base, run, path=""):
+    if type(base) is not type(run):
+        raise ValueError(f"Type drift at {path}")
+    if isinstance(base, dict):
+        if base.keys() != run.keys():
+            raise ValueError(f"Field drift at {path}")
+        for key in base:
+            compare(base[key], run[key], f"{path}/{key}")
+    elif isinstance(base, list):
+        if len(base) != len(run):
+            raise ValueError(f"Length drift at {path}")
+        for n, (a, b) in enumerate(zip(base, run)):
+            compare(a, b, f"{path}/{n}")
+    elif path.endswith(("/nfev", "/status", "/optimality")):
+        # Convergence is checked separately. Iteration traces depend on BLAS.
+        if not math.isfinite(run):
+            raise ValueError(f"Nonfinite diagnostic at {path}")
+    elif isinstance(base, float):
+        if not math.isclose(base, run, rel_tol=1e-5, abs_tol=1e-4):
+            raise ValueError(f"Metric drift at {path} from {base} to {run}")
+    elif base != run:
+        raise ValueError(f"Value drift at {path} from {base} to {run}")
+
+
+if __name__ == "__main__":
+    snapshot = json.loads(subprocess.check_output(
+        ["git", "show", "HEAD:docs/benchmark_results.json"], cwd=ROOT))
+    compare(snapshot, json.loads((DOC/"benchmark_results.json").read_text()))
+    print("Replay agrees with committed values within the documented tolerances")

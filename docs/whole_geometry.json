@@ -1,0 +1,15 @@
+{
+  "shape": [
+    2376,
+    9268
+  ],
+  "known": 19554616,
+  "filled": 715536,
+  "additional_general_targets": 10776,
+  "known_coordinates_bit_identical": true,
+  "ct_sampled": false,
+  "load_and_detect_s": 7.813119201999825,
+  "bridge_s": 10.857755386999997,
+  "total_s": 42.119480149999845,
+  "peak_rss_kib_linux": 1559088
+}

@@ -1,13 +1,4 @@
-"""End-to-end competition readiness audit for vesuvius-sheetsnap.
-
-Verifies in one command:
-  1. Package version consistency (pyproject.toml, sheetsnap.__version__, benchmark_results.json, README.md)
-  2. Full pytest unit, physics, VC3D C++ contract, and steelman-baseline suite (12 tests)
-  3. Zero-discrepancy match across all 27 headline README benchmark numbers & 12 relative file/image links
-  4. VC3D C++ PointCollections::loadFromJSON v1 schema & vc_reader tifxyz / mask.tif invariants
-  5. Tracked git file hygiene (no leaked personal emails, local user paths, or scratch artifacts)
-  6. Optional (--live-s3): live AWS Open Data S3 streaming across all 3 CLI subcommands (snap, inpaint, fix-switches)
-"""
+"""Check package, tests, generated report, image integrity, markers and optional S3 CLI runs."""
 
 from __future__ import annotations
 
@@ -22,6 +13,7 @@ import tempfile
 import numpy as np
 
 import sheetsnap
+from report import sync
 from sheetsnap.cli import main as cli_main
 from sheetsnap.ct_profile import compute_normals
 from sheetsnap.tifxyz_io import export_vc3d_points_json, fetch_s3_tifxyz, read_tifxyz, write_tifxyz
@@ -50,12 +42,16 @@ def validate_vc3d_points_schema(path: Path) -> None:
         pts = col.get("points")
         assert isinstance(pts, dict)
         for pid_str, pt in pts.items():
+            assert pt.get("id") == int(pid_str)
+            assert pt.get("wind_a") is None and pt["creation_time"] > 0
             assert pid_str.isdigit() and int(pid_str) >= 1
             assert isinstance(pt.get("p"), list) and len(pt["p"]) == 3
             assert all(np.isfinite(v) for v in pt["p"])
 
 
 def main() -> int:
+    if not __debug__:
+        raise RuntimeError("Run validation with assertions enabled")
     parser = argparse.ArgumentParser(description="Run end-to-end SheetSnap repository & VC3D compatibility audit.")
     parser.add_argument("--live-s3", action="store_true", help="Also run all 3 CLI subcommands against live AWS S3 data.")
     args = parser.parse_args()
@@ -76,43 +72,18 @@ def main() -> int:
     if rc != 0:
         raise SystemExit(rc)
 
-    print("\n=== [3/6] Auditing all 27 headline README metrics & relative links ===")
-    checks = [
-        ("Exp1 Original mean_ct", bench["exp1_pherc0139_9um"]["methods"]["Original"]["fiber"]["mean_ct"], 85.18, 0.02),
-        ("Exp1 Peak raw jump_pct", bench["exp1_pherc0139_9um"]["methods"]["Local Peak (raw)"]["alignment"]["jump_edge_pct"], 43.11, 0.02),
-        ("Exp1 Peak sm mean_ct", bench["exp1_pherc0139_9um"]["methods"]["Local Peak (smoothed)"]["fiber"]["mean_ct"], 106.13, 0.02),
-        ("Exp1 SheetSnap CT mean_ct", bench["exp1_pherc0139_9um"]["methods"]["SheetSnap (CT-only)"]["fiber"]["mean_ct"], 99.74, 0.02),
-        ("Exp1 Hybrid m7>0.5", bench["exp1_pherc0139_9um"]["methods"]["SheetSnap Hybrid (CT + m7)"]["surface_m7"]["pct_on_m7_gt05"], 91.9, 0.1),
-        ("Exp1 Perturb Hybrid RMSE", bench["exp1_pherc0139_9um"]["noncircular_perturbation_recovery"]["SheetSnap Hybrid (CT + m7)"]["rmse_to_unmodified_orig_vx"], 1.68, 0.02),
-        ("Exp2 Peak raw jump_pct", bench["exp2_pherc1447_8um"]["methods"]["Local Peak (raw)"]["alignment"]["jump_edge_pct"], 55.04, 0.02),
-        ("Exp2 SheetSnap mean_ct", bench["exp2_pherc1447_8um"]["methods"]["SheetSnap (Ours)"]["fiber"]["mean_ct"], 106.15, 0.02),
-        ("Exp3 Orig mean_ct", bench["exp3_pherc1667_2um"]["methods"]["Original (-t2)"]["fiber"]["mean_ct"], 70.45, 0.02),
-        ("Exp3 Peak sm jump_pct", bench["exp3_pherc1667_2um"]["methods"]["Local Peak (smoothed)"]["alignment"]["jump_edge_pct"], 9.36, 0.02),
-        ("Exp3 SheetSnap mean_ct", bench["exp3_pherc1667_2um"]["methods"]["SheetSnap (Ours)"]["fiber"]["mean_ct"], 91.86, 0.02),
-        ("Exp3 SheetSnap jump_pct", bench["exp3_pherc1667_2um"]["methods"]["SheetSnap (Ours)"]["alignment"]["jump_edge_pct"], 6.40, 0.02),
-        ("Exp4 Harmonic RMSE", bench["exp4_noncircular_curved_stripe"]["methods"]["Geometric Harmonic"]["rmse_3d_to_orig_vx"], 7.59, 0.02),
-        ("Exp4 Dist+Straight RMSE", bench["exp4_noncircular_curved_stripe"]["methods"]["Geometric Dist+Straight (InpaintSurface.cpp obj)"]["rmse_3d_to_orig_vx"], 2.18, 0.02),
-        ("Exp4 Biharmonic RMSE", bench["exp4_noncircular_curved_stripe"]["methods"]["Geometric Biharmonic"]["rmse_3d_to_orig_vx"], 1.45, 0.02),
-        ("Exp4 SheetSnap CT RMSE", bench["exp4_noncircular_curved_stripe"]["methods"]["SheetSnap (CT-only)"]["rmse_3d_to_orig_vx"], 1.37, 0.02),
-        ("Exp4 SheetSnap Hybrid RMSE", bench["exp4_noncircular_curved_stripe"]["methods"]["SheetSnap Hybrid (CT + m7)"]["rmse_3d_to_orig_vx"], 1.16, 0.02),
-        ("Exp5 9-tile RMSE", bench["exp5_pherc0139_hybrid_m7"]["tiled_9tile_consistency"]["rmse_vs_single_tile_vx"], 0.010, 0.001),
-        ("Exp5 9-tile Max", bench["exp5_pherc0139_hybrid_m7"]["tiled_9tile_consistency"]["max_diff_vs_single_tile_vx"], 0.061, 0.001),
-        ("Exp6 Dist+Straight CT", bench["exp6_pherc0139_real_enclosed_hole"]["methods"]["Geometric Dist+Straight (InpaintSurface.cpp obj)"]["hole_mean_ct"], 50.39, 0.02),
-        ("Exp6 Hybrid CT", bench["exp6_pherc0139_real_enclosed_hole"]["methods"]["SheetSnap Hybrid (CT + m7)"]["hole_mean_ct"], 91.54, 0.02),
-        ("Exp6 Hybrid m7>0.5", bench["exp6_pherc0139_real_enclosed_hole"]["methods"]["SheetSnap Hybrid (CT + m7)"]["hole_pct_m7_gt05"], 100.0, 0.01),
-        ("Exp7 stripes count", bench["exp7_phercparis4_2um_issue2923"]["detected_8col_stripes_count"], 43, 0.01),
-        ("Exp7 Harmonic Mean CT", bench["exp7_phercparis4_2um_issue2923"]["methods"]["Geometric Harmonic"]["stripe_mean_ct"], 69.38, 0.02),
-        ("Exp7 Dist+Straight Mean CT", bench["exp7_phercparis4_2um_issue2923"]["methods"]["Geometric Dist+Straight (InpaintSurface.cpp obj)"]["stripe_mean_ct"], 72.77, 0.02),
-        ("Exp7 SheetSnap Mean CT", bench["exp7_phercparis4_2um_issue2923"]["methods"]["SheetSnap (CT-Guided, 2.4 um)"]["stripe_mean_ct"], 85.14, 0.02),
-        ("Exp7 SheetSnap P10 CT", bench["exp7_phercparis4_2um_issue2923"]["methods"]["SheetSnap (CT-Guided, 2.4 um)"]["stripe_p10_ct"], 46.05, 0.02),
-    ]
-    for label, actual, expected, tol in checks:
-        assert abs(actual - expected) <= tol, f"Metric mismatch [{label}]: actual={actual}, expected={expected}"
+    print("Checking README, issue correction and seven figure hashes")
+    sync()
+    assert len(bench["experiments"]) == 7
+    for row in bench["experiments"]:
+        if "filled" in row:
+            assert row["changed_known"] == 0 and all(d["converged"] for d in row["dist_straight"])
+    assert (ROOT / "LICENSE").read_text().startswith("MIT License")
     links = re.findall(r"\]\((?!https?://)([^)#]+)", readme)
     for lnk in links:
         p = ROOT / lnk
         assert p.exists(), f"Broken relative link in README.md: {lnk}"
-    print(f"OK: {len(checks)}/{len(checks)} README benchmark metrics and {len(links)}/{len(links)} relative links verified")
+    print(f"Verified generated reports and {len(links)} relative links")
 
     print("\n=== [4/6] Validating VC3D PointCollections::loadFromJSON v1 schema ===")
     with tempfile.TemporaryDirectory() as td:
@@ -126,33 +97,30 @@ def main() -> int:
     print("OK: VC3D PointCollections v1 JSON contract verified")
 
     print("\n=== [5/6] Auditing tracked git file hygiene ===")
-    tracked = subprocess.check_output(["git", "ls-files"], cwd=str(ROOT), text=True).splitlines()
-    forbidden_patterns = [r"C:\\ywh-audit", r"@gmail\.com", r"SUBMISSION_GUIDE"]
-    for rel in tracked:
-        if rel == "scripts/audit_e2e.py":
-            continue
-        fp = ROOT / rel
-        if not fp.exists() or fp.suffix.lower() in {".png", ".tif", ".tiff"}:
-            continue
-        txt = fp.read_text(encoding="utf-8", errors="ignore")
-        for pat in forbidden_patterns:
-            assert not re.search(pat, txt, flags=re.IGNORECASE), f"Hygiene failure: '{pat}' found in tracked file {rel}"
-    print(f"OK: {len(tracked)} tracked files clean (zero personal emails or local machine paths)")
+    if (ROOT / ".git").exists():
+        tracked = subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True).splitlines()
+        for rel in tracked:
+            fp = ROOT / rel
+            assert fp.exists() and fp.stat().st_size < 5 * 1024**2, rel
+            assert not set(fp.relative_to(ROOT).parts).intersection(
+                {"data_cache", "chunk_cache", ".venv", "outputs", "__pycache__", ".pytest_cache"}), rel
+            assert fp.suffix not in {".raw", ".pyc", ".tif", ".npy", ".env"}, rel
+            if fp.suffix != ".png":
+                assert not re.search(r"(?:/home/|/Users/|/workspace/)[A-Za-z0-9]|@gmail[.]com", fp.read_text()), rel
+        print(f"Checked {len(tracked)} paths for caches, oversized files and local paths")
+    else:
+        print("Git file inventory skipped outside a checkout")
 
     if args.live_s3:
         print("\n=== [6/6] Running live AWS Open Data S3 CLI end-to-end test (snap, inpaint, fix-switches) ===")
-        vol_url = "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0139/volumes/20250728140407-9.362um-1.2m-113keV-masked.zarr"
-        m7_url = "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0139/representations/predictions/surfaces/20250728140407-surface-20260413222639-surface-m7-L0-th0.2.zarr"
+        sources = json.loads((ROOT/"docs/inputs.json").read_text())
+        vol_url = sources["bucket"] + "/" + sources["volumes"]["w025"]
+        m7_url = sources["bucket"] + "/" + sources["volumes"]["m7"]
         with tempfile.TemporaryDirectory() as td:
             tdir = Path(td)
-            cache_root = ROOT / "data_cache"
-            w025_dir = (cache_root / "meshes" / "PHerc0139_9um_w025") if (cache_root / "meshes" / "PHerc0139_9um_w025" / "x.tif").exists() else (tdir / "w025")
-            w026_dir = (cache_root / "meshes" / "PHerc0139_9um_w026") if (cache_root / "meshes" / "PHerc0139_9um_w026" / "x.tif").exists() else (tdir / "w026")
-            if not (w025_dir / "x.tif").exists():
-                fetch_s3_tifxyz("PHerc0139/segments/20250108000000-w025_2025010863/mesh/20250108000000-on-20250728140407-9.362um.tifxyz", w025_dir)
-            if not (w026_dir / "x.tif").exists():
-                fetch_s3_tifxyz("PHerc0139/segments/20250108000001-w026_2025010854/mesh/20250108000001-on-20250728140407-9.362um.tifxyz", w026_dir)
-
+            w025_dir, w026_dir = tdir / "w025", tdir / "w026"
+            fetch_s3_tifxyz(sources["meshes"]["w025"], w025_dir)
+            fetch_s3_tifxyz(sources["meshes"]["w026"], w026_dir)
             shared_cache = tdir / "chunk_cache"
 
             # 1. snap (without disk cache first on 1st command or shared across all 3 CLI runs)
@@ -180,6 +148,8 @@ def main() -> int:
 
             # 3. fix-switches (displace 4x4 interior island +9 vx along surface normal)
             sub = read_tifxyz(w025_dir).crop(123, 147, 61, 85)
+            assert np.array_equal(inpainted.xyz[sub.valid], sub.xyz[sub.valid])
+            ref = sub.copy()
             n_sub, _ = compute_normals(sub, smooth_sigma=1.5)
             sub.x[6:10, 6:10] += (9.0 * n_sub[6:10, 6:10, 0]).astype(np.float32)
             sub.y[6:10, 6:10] += (9.0 * n_sub[6:10, 6:10, 1]).astype(np.float32)
@@ -193,13 +163,22 @@ def main() -> int:
                 "--vc3d-points", str(tdir / "sw.vc3d.json"),
             ]) == 0
             validate_vc3d_points_schema(tdir / "sw.vc3d.json")
-            sw_doc = json.loads((tdir / "sw.vc3d.json").read_text(encoding="utf-8"))
-            assert len(sw_doc["collections"]["1"]["points"]) >= 16, "Expected injected 4x4 normal jump to be repaired"
+            fixed = read_tifxyz(tdir / "sw_out.tifxyz")
+            assert np.array_equal(fixed.valid, ref.valid)
+            inj = np.zeros(sub.shape, dtype=bool)
+            inj[6:10, 6:10] = True
+            changed = np.any(fixed.xyz != sub.xyz, axis=-1)
+            errors = np.linalg.norm(fixed.xyz[inj] - ref.xyz[inj], axis=-1)
+            collateral = int((changed & ~inj & ref.valid).sum())
+            print("Injected patch RMSE (vx)", float(np.sqrt(np.mean(errors**2))),
+                  "additional vertices changed", collateral)
+            assert changed[inj].all() and np.max(errors) < 9.
+            assert collateral <= 48
         print("OK: All 3 CLI subcommands verified end-to-end against live AWS S3 OME-Zarr streams!")
     else:
         print("\n=== [6/6] Skipped live S3 streaming test (pass --live-s3 to run) ===")
 
-    print("\nALL END-TO-END AUDITS PASSED (100% READY FOR COMPETITION SUBMISSION).")
+    print("\nSelected checks passed.")
     return 0
 
 

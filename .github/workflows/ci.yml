@@ -2,12 +2,22 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'audit/**']
   pull_request:
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MPLBACKEND: Agg
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
@@ -26,3 +36,33 @@ jobs:
         run: python scripts/audit_e2e.py
       - name: Verify CLI entrypoint
         run: sheetsnap --help
+
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v6
+        with:
+          repository: ScrollPrize/villa
+          ref: 54e1f07ad8097953035351f4b1db834ee1d59c99
+          path: upstream
+          sparse-checkout: |
+            volume-cartographer/core
+            vc_reader
+            vc_object_store
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libceres-dev libopencv-imgproc-dev nlohmann-json3-dev
+          pip install -c constraints-py312.txt -e ".[dev]"
+      - run: bash scripts/check_native.sh upstream
+      - name: Replay public data and verify native exports
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/audit/')
+        run: |
+          python scripts/audit_e2e.py --live-s3
+          python scripts/run_all_benchmarks.py
+          python scripts/compare_replay.py
+          bash scripts/check_native.sh upstream --real
+          python scripts/check_whole.py data_cache/meshes/paris4 geometry-check.tifxyz

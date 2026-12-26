@@ -1,4 +1,4 @@
-"""Global 2D MRF non-crossing surface snapping solver with exact O(HWL) distance transform & biharmonic IRLS."""
+"""Loopy 2D MRF solver with exact O(HWLK) banded min-convolution & biharmonic IRLS."""
 
 from __future__ import annotations
 
@@ -12,13 +12,14 @@ from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 
 from .ct_profile import SheetProfileConfig, compute_normals, compute_sheet_response, extract_ct_profiles
+from .intersections import veto_crossings
 from .omezarr import OmeZarrVolume
 from .tifxyz_io import TifxyzMesh
 
 
 @dataclass
 class SnapConfig:
-    """Parameters controlling global MRF sheet locking, non-crossing barriers, and sub-voxel IRLS."""
+    """Parameters controlling global MRF sheet locking, soft winding barriers, and sub-voxel IRLS."""
 
     profile: SheetProfileConfig = None  # initialized in __post_init__
     # Unary anchor prior preventing drift when signal is ambiguous
@@ -29,7 +30,7 @@ class SnapConfig:
     mrf_max_step_vx: float = 3.0
     mrf_jump_penalty: float = 4.0
     mrf_iterations: int = 8
-    # Multi-winding non-crossing constraint (when neighbor meshes are provided)
+    # Multi-winding soft winding constraint (when neighbor meshes are provided)
     min_winding_separation_vx: float = 5.0
     winding_barrier_weight: float = 8.0
     # Sub-voxel sparse thin-plate (biharmonic + membrane) IRLS refinement
@@ -109,14 +110,14 @@ def solve_mrf_2d_minsum(
     iterations: int = 8,
     damping: float = 0.5,
 ) -> np.ndarray:
-    """Solve global 2D grid MRF via damped Min-Sum Belief Propagation (TRW-style edge damping).
+    """Estimate grid labels by a finite number of damped loopy min-sum iterations.
 
     Args:
         unary: (H, W, L) float32 unary energy (lower is better).
         valid: (H, W) bool mask of active grid nodes.
         step_vx: spacing in voxels between adjacent discrete offset labels.
     Returns:
-        best_idx: (H, W) int32 optimal discrete offset index per node.
+        best_idx: (H, W) int32 estimated discrete offset index per node.
     """
     h, w, L = unary.shape
     lam = float(smooth_weight) * (step_vx ** 2)
@@ -333,9 +334,7 @@ def smooth_displacement_irls(
     is_fixed = np.zeros(n_valid, dtype=bool)
     if fixed_mask is not None:
         is_fixed = fixed_mask[valid].astype(bool)
-        if fixed_values is not None:
-            t = np.where(is_fixed, fixed_values[valid].astype(np.float64), t)
-        base_w = np.where(is_fixed, 1e4, base_w)
+        t[is_fixed] = 0 if fixed_values is None else fixed_values[valid][is_fixed]
 
     x = t.copy()
     for _ in range(max(1, iterations)):
@@ -346,7 +345,10 @@ def smooth_displacement_irls(
 
         A = sparse.diags(w_eff + 1e-9, format="csc") + reg
         rhs = w_eff * t
-        x = spsolve(A, rhs)
+        free = ~is_fixed
+        if free.any():
+            rhs_free = rhs[free] - A[free][:, is_fixed] @ t[is_fixed]
+            x[free] = spsolve(A[free][:, free], rhs_free)
 
     out = np.zeros_like(target_offsets, dtype=np.float64)
     out[valid] = x
@@ -362,7 +364,7 @@ def compute_neighbor_winding_barrier(
     min_separation_vx: float = 5.0,
     barrier_weight: float = 8.0,
 ) -> np.ndarray:
-    """Compute non-crossing barrier penalty keeping snapped vertices away from adjacent windings."""
+    """Compute soft winding barrier penalty keeping snapped vertices away from adjacent windings."""
     h, w = mesh.shape
     L = len(offsets)
     barrier = np.zeros((h, w, L), dtype=np.float32)
@@ -407,13 +409,13 @@ def snap_surface_global(
     fixed_offsets: Optional[np.ndarray] = None,
     surface_pred_volume: Optional[OmeZarrVolume] = None,
 ) -> SnapResult:
-    """Snap a tifxyz surface mesh onto the continuous CT papyrus sheet via Global 2D MRF + Biharmonic IRLS.
+    """Estimate normal displacements from CT profiles with a grid MRF and robust smoothing.
 
     Args:
         mesh: Input TifxyzMesh (read via read_tifxyz / fetch_s3_tifxyz).
         volume: Streaming OmeZarrVolume aligned with mesh coordinates.
         config: SnapConfig hyperparameters.
-        neighbor_meshes: Optional adjacent winding meshes (e.g. wNNN-1, wNNN+1) to enforce non-crossing.
+        neighbor_meshes: Optional adjacent winding meshes (e.g. wNNN-1, wNNN+1) to discourage close approaches.
         fixed_mask: Optional bool (H, W) mask of vertices whose displacement should stay anchored (used by inpainting).
         fixed_offsets: Optional float (H, W) displacements for fixed_mask vertices (defaults to 0).
         surface_pred_volume: Optional neural surface-prediction OME-Zarr (e.g., surface_m7_nnunet or
@@ -423,6 +425,10 @@ def snap_surface_global(
     cfg = config or SnapConfig()
     pcfg = cfg.profile
 
+    if getattr(volume, "level", 0) != 0 or getattr(surface_pred_volume, "level", 0) != 0:
+        raise ValueError("Snapping requires level-0 volumes in the mesh coordinate frame")
+    if surface_pred_volume is not None and surface_pred_volume.shape != volume.shape:
+        raise ValueError("Prediction and CT shapes must match")
     normals, n_valid = compute_normals(mesh, smooth_sigma=pcfg.normal_smooth_sigma)
     offsets, profiles = extract_ct_profiles(
         mesh,
@@ -455,7 +461,12 @@ def snap_surface_global(
         # Normalize neural probability volume (typically uint8 0..255 or float 0..1) to [0, 1]
         p_max = float(np.max(pred_profiles[n_valid])) if np.any(n_valid) else 0.0
         if p_max > 1e-4:
-            p_norm = pred_profiles.astype(np.float32) / (255.0 if p_max > 1.5 else 1.0)
+            dtype = getattr(surface_pred_volume, "dtype", None)
+            if dtype is not None and dtype.kind in "ui":
+                divisor = float(np.iinfo(dtype).max)
+            else:
+                divisor = 255.0 if p_max > 1.5 else 1.0
+            p_norm = pred_profiles.astype(np.float32) / divisor
             p_sm = gaussian_filter1d(p_norm, sigma=1.0, axis=-1, mode="nearest")
             # Zero-centered standardized neural response matched to CT ridge amplitude
             p_centered = (p_sm - np.mean(p_sm, axis=-1, keepdims=True)) * 3.0
@@ -531,21 +542,21 @@ def snap_surface_global(
     out_mesh = mesh.copy()
     disp_xyz = smooth_offsets[..., None] * normals
     sz, sy, sx = volume.shape
-    eps = 1e-3
-    new_x = np.clip(mesh.x + disp_xyz[..., 0], 0.0, max(0.0, float(sx) - 1.0 - eps))
-    new_y = np.clip(mesh.y + disp_xyz[..., 1], 0.0, max(0.0, float(sy) - 1.0 - eps))
-    new_z = np.clip(mesh.z + disp_xyz[..., 2], 0.0, max(0.0, float(sz) - 1.0 - eps))
-    all_zero = (new_x == 0.0) & (new_y == 0.0) & (new_z == 0.0)
-    new_x = np.where(all_zero, eps, new_x)
-    out_mesh.x = np.where(mesh.valid, new_x, -1.0).astype(np.float32)
-    out_mesh.y = np.where(mesh.valid, new_y, -1.0).astype(np.float32)
-    out_mesh.z = np.where(mesh.valid, new_z, -1.0).astype(np.float32)
+    for k, (axis, size) in enumerate(zip("xyz", (sx, sy, sz))):
+        src = getattr(mesh, axis)
+        if np.any(mesh.valid & ((src < 0) | (src > size - 1))):
+            raise ValueError("Mesh lies outside the volume. Check coordinate frame and pyramid level.")
+        coords = np.clip(src + disp_xyz[..., k], 0., size - 1.)
+        setattr(out_mesh, axis, np.where(mesh.valid, coords, -1.).astype(np.float32))
+    blocked = veto_crossings(mesh, out_mesh, neighbor_meshes)
+    smooth_offsets[blocked] = 0
     out_mesh.name = f"{mesh.name}_sheetsnap"
     out_mesh.update_metadata()
 
     dt = time.perf_counter() - t0
     abs_d = np.abs(smooth_offsets[n_valid]) if np.any(n_valid) else np.array([0.0])
     stats = {
+        "vetoed_moves": int(blocked.sum()),
         "n_valid_vertices": int(np.sum(n_valid)),
         "mean_abs_disp_vx": float(np.mean(abs_d)),
         "median_abs_disp_vx": float(np.median(abs_d)),

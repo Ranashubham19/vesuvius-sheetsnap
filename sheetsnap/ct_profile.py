@@ -120,6 +120,8 @@ def extract_ct_profiles(
         offsets: (L,) float64 array of normal offsets in voxels from -R to +R.
         profiles: (H, W, L) float32 array of CT intensities (0 on invalid cells).
     """
+    if not np.isfinite(search_radius_vx) or not np.isfinite(step_vx) or not 0 < step_vx <= search_radius_vx:
+        raise ValueError("Expected 0 < step <= finite search radius")
     n_steps = int(round(2.0 * search_radius_vx / step_vx)) + 1
     if n_steps % 2 == 0:
         n_steps += 1

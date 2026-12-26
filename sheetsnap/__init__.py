@@ -1,4 +1,4 @@
-"""SheetSnap: CT-guided & Hybrid Neural global non-crossing surface snapping and inpainting for Vesuvius tifxyz meshes."""
+"""SheetSnap: CT-guided surface refinement and inpainting for Vesuvius tifxyz meshes."""
 
 from .tifxyz_io import TifxyzMesh, read_tifxyz, write_tifxyz, export_obj, export_vc3d_points_json, fetch_s3_tifxyz
 from .omezarr import OmeZarrVolume
@@ -40,4 +40,4 @@ __all__ = [
     "compute_surface_ct_alignment",
     "extract_xy_cross_section",
 ]
-__version__ = "0.3.1"
+__version__ = "0.4.0"
