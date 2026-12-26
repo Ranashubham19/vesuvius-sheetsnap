@@ -1,8 +1,10 @@
-# SheetSnap v0.4.0
+# SheetSnap v0.5.0
 
 CPU tools for inspecting and repairing existing Vesuvius Challenge `tifxyz` surfaces. SheetSnap can bridge gaps using geometry, refine a crop along its normals using CT, and export candidate changes for human review in Volume Cartographer.
 
-**Use a geometry-only bridge as the first comparison for the PHercParis4 stripes.** Nearby holdouts favor it over CT refinement on recovery of published coordinates. CT refinement makes those patches brighter. Whether a brighter patch follows the intended winding requires independent inspection.
+**First check for a usable source surface.** For the June PHercParis4 mesh, [Seamcheck](https://github.com/ScrollPrize/villa/issues/2923#issuecomment-7706878231) demonstrated recovery from the flattened parent. The [issue reporter](https://github.com/ScrollPrize/villa/issues/2923) also reports that the July 1 mesh lacks these recurring gaps. Check UV compatibility before transferring annotations. SheetSnap's geometry-only bridge offers a fallback when only the exported mesh is available. Nearby holdouts favor it over CT refinement on recovery of published coordinates. Higher CT brightness alone cannot establish the intended winding.
+
+[Compare the repairs and inspect the ink replay](docs/evaluation/README.md) · [190 runs to inspect first](docs/evaluation/deferred.csv) · [Download review files](https://github.com/Ranashubham19/vesuvius-sheetsnap/releases/tag/v0.5.0)
 
 [Measurements](docs/benchmark_results.json) · [Inputs](docs/inputs.json) · [#2923 correction text](docs/issue-2923.md) · [Whole-grid geometry run](docs/whole_geometry.json) · [Source comparison](docs/source_comparison.json) · [License](LICENSE)
 
@@ -30,7 +32,11 @@ python scripts/check_whole.py data_cache/meshes/paris4 geometry-check.tifxyz
 python scripts/check_source.py geometry-check.tifxyz
 ```
 
-The replay replaces the figures and numeric snapshot in the checkout. Run it on a clean branch. The comparison uses the Git HEAD snapshot. Check the differences before running `python scripts/report.py --write` to update the tables, figure hashes and #2923 text. Individual run timings and the two small output surfaces with markers and the local geometry baseline are under `docs/outputs/`. Source paths are in `docs/inputs.json`. Set `SHEETSNAP_CACHE` to use another benchmark cache. For fresh source data use a new cache directory.
+The replay replaces the figures and numeric snapshot in the checkout. Run it on a clean branch. The comparison uses the Git HEAD snapshot. Check the differences before running `python scripts/report.py --write` to update the tables, figure hashes and #2923 text. Individual run timings and the two small output surfaces with markers and the local geometry baseline are generated locally under `docs/outputs/` during replay. Source paths are in `docs/inputs.json`. Set `SHEETSNAP_CACHE` to use another benchmark cache. For fresh source data use a new cache directory.
+
+## Inspect the June proposals without running the solver
+
+[Download and apply the review patch](docs/evaluation/README.md#inspect-the-proposed-coordinates) to the exact original June input. The loader checks the input hashes and writes a new surface. By default it applies 714,016 proposals and leaves 1,520 disputed vertices open for inspection. Use the explicit full option to reproduce the 715,536-vertex benchmark.
 
 ## Review a stripe
 
@@ -51,11 +57,28 @@ sheetsnap snap --mesh data_cache/meshes/w025 --crop 171,195,151,175 \
   --radius 10 --out snapped.tifxyz --compare-fig comparison.png
 ```
 
-Inpainting fixes known points unless `--snap-whole` is requested. `fix-switches` detects geometric outliers and dilates candidate patches, so valid neighbors can also move. Review the original alongside every proposed correction. Whole-grid comparison figures, upsampling and switch detection have size guards. Use small crops for these operations.
+Inpainting keeps known points fixed unless `--snap-whole` is requested. Whole-grid comparison figures, upsampling and switch detection have size guards. Use small crops for these operations.
+
+## Review a suspected switch
+
+Version 0.5.0 changes the `fix-switches` defaults from the published v0.4.0 release. **The published v0.4.0 command can rewrite an open jump.** In a synthetic test it smoothed the transition between two sheets and the detector then raised no flags, even though 1,120 vertices remained on the unintended sheet.
+
+The following command writes a separate surface with unchanged valid coordinates and original suspect markers. Review runs on the native grid without loading CT or model predictions. With `--neighbor`, switch detection checks distances to valid triangles and vertices. A separate test checks transverse motion during refinement. The soft penalty for candidate snapping offsets also uses triangle and vertex distances. Missing faces provide no interior constraint.
+
+```bash
+sheetsnap fix-switches --mesh data_cache/meshes/w025 --crop 123,147,61,85 \
+  --out review.tifxyz --vc3d-points original-suspects.vc3d.json
+```
+
+The output directory contains a summary in `switch_review.json` and three boolean arrays on the output grid. `switch_suspects.npy` records raw flags on the original input crop. `switch_priority.npy` marks a subset of strong steps supported by adjacent scan lines. `switch_changed.npy` records actual changes to coordinates. Neither a flag nor a smooth output proves sheet identity.
+
+Add `--priority-points` to the marker export above for a shorter review list. This omits most labeled events on [SwitchBench-natural](docs/evaluation/README.md), particularly gradual switches. The full mask is always saved.
+
+To generate an experimental candidate, use a separate empty output directory with `--propose-repair --volume PATH_OR_URL`. This can change valid neighbors. The command skips dilated components that touch the crop boundary, contain invalid vertices, lack a complete ring of valid immediate neighbors or exceed the size limit. Such checks cannot identify every persistent switch. Review changes against the original and CT before use. The Python function `detect_and_fix_sheet_switches` also requires explicit `propose_repair=True` for edits.
 
 ## What the experiments measure
 
-* XYZ errors use the published surface as a proxy. Experiments 2, 3, 4 and the controls in 7 erase native coordinates before fitting. Experiments 6 and 7 lack independent physical reference positions. Experiment 7 also compares repairs with an earlier stage of the same export. The local windows and settings are exploratory. No independent expert labels were used.
+* XYZ errors use the published surface as a proxy. Experiments 2, 3, 4 and the controls in 7 erase native coordinates before fitting. Experiments 6 and 7 lack independent physical reference positions. Experiment 7 also compares repairs with an earlier stage of the same export. The local windows and settings are exploratory. The seven experiments use no independent expert winding labels. The separate SwitchBench check measures detection only.
 * CT and m7 scores quantify alignment to inputs. m7 is the stored thresholded prediction divided by 255. Its training overlap is unknown. Image gradients measure texture, which can include artifacts. A jump is an absolute projection of a four-neighbor edge on the normalized average endpoint normal above the stated threshold.
 * Profile peak uses Gaussian smoothing along each normal. Smoothed peak also reduces the search radius and smooths displacements across the grid. The unary hybrid keeps the same profile filtering, m7 fusion, prior, valley penalty and neighbor checks as the full hybrid, with the pairwise and spatial displacement penalties disabled.
 * Each table rounds values from [the snapshot](docs/benchmark_results.json). The seven figures share contrast within each top row. The bottom panels overlay corresponding surface intersections on one XY slice. Missing vertices are white in input renders. Crop coordinates are [row start, row end, column start, column end] with exclusive upper bounds.
@@ -70,9 +93,9 @@ Native crop [171, 195, 151, 175], densified ×2 for snapping.
 | Input | 85.170 | 35.680 | 0.310 | 0.000 | 59.484 |
 | Profile peak | 147.421 | 120.490 | 4.217 | 43.108 | 30.964 |
 | Smoothed peak | 107.679 | 50.497 | 0.493 | 0.000 | 59.846 |
-| CT | 100.457 | 42.988 | 0.332 | 0.000 | 60.118 |
-| CT+m7 unary | 100.371 | 38.638 | 0.511 | 1.018 | 98.053 |
-| CT+m7 | 92.833 | 35.619 | 0.301 | 0.000 | 91.897 |
+| CT | 100.226 | 42.937 | 0.331 | 0.000 | 60.661 |
+| CT+m7 unary | 100.161 | 38.638 | 0.509 | 1.018 | 98.053 |
+| CT+m7 | 92.728 | 35.619 | 0.301 | 0.000 | 91.897 |
 
 Perturbation recovery uses a sinusoidal displacement plus noise with seed 123. The reference is the densified published grid. CT alone increases this error.
 
@@ -81,8 +104,8 @@ Perturbation recovery uses a sinusoidal displacement plus noise with seed 123. T
 | Input | 2.219 |
 | Profile peak | 6.009 |
 | Smoothed peak | 2.476 |
-| CT | 2.364 |
-| CT+m7 unary | 2.129 |
+| CT | 2.335 |
+| CT+m7 unary | 2.000 |
 | CT+m7 | 1.681 |
 
 ![Inspect the rendered surfaces and section](docs/figures/exp1_pherc0139_9um_w025_snap.png)
@@ -134,7 +157,7 @@ On w025 I erased columns [10, 14) of a 24 × 24 native crop before computing any
 
 ### 5 · Hybrid tiling consistency
 
-On the same w025 crop as Experiment 1, nine 23 × 23 tiles start at [0, 12, 24] on both axes. Against a single CT+m7 solve the XYZ RMSE was 0.01239 vx overall and 0.01287 vx on the 184 vertices along overlap midlines. Maximum difference was 0.06194 vx. This measures consistency on one crop.
+On the same w025 crop as Experiment 1, nine 23 × 23 tiles start at [0, 12, 24] on both axes. Against a single CT+m7 solve the XYZ RMSE was 0.01231 vx overall and 0.01287 vx on the 184 vertices along overlap midlines. Maximum difference was 0.06194 vx. This measures consistency on one crop.
 
 ![Inspect the fusion comparison](docs/figures/exp5_pherc0139_hybrid_m7_fusion.png)
 
@@ -155,15 +178,19 @@ All methods filled the same 9 missing vertices in crop [123, 147, 61, 85]. Every
 
 ### 7 · PHercParis4 and Villa issue #2923
 
-On the 2,376 × 9,268 PHercParis4 grid I found **43 recurring eight-column stripes** with 715,536 flanked cells. The broader radius-12 detector also selects 10,776 other cells.
+[apoorvdarshan](https://github.com/ScrollPrize/villa/issues/2923#issuecomment-7584911042) reported the problem and a linear workaround. On the 2,376 × 9,268 PHercParis4 grid I reproduced [Tommy1er's count](https://github.com/ScrollPrize/villa/issues/2923#issuecomment-7593458983) of **43 recurring eight-column stripes** with 715,536 flanked cells. The broader radius-12 detector also selects 10,776 other cells.
 
-**Geometry only.** Reading the mesh, running both detectors, bridging only the recurring stripes, writing and checking the result took 42.12 s on one Linux run with two CPU cores. Peak process RSS was 1.49 GiB. All 19,554,616 known XYZ triples remained bit-identical. This run did not load CT.
+**Geometry only.** Reading the mesh, running both detectors, bridging only the recurring stripes, writing and checking the result took 54.03 s on one Linux run with two CPU cores. Peak process RSS was 1.48 GiB. All 19,554,616 known XYZ triples remained bit-identical. This run did not load CT.
 
-**Comparison with the June source mesh.** After fitting, I sampled the public flattened intermediate using the UV mapping described by [ate0339-rgb](https://github.com/ate0339-rgb/vesuvius-seamcheck/tree/133390980db2879479f259e8ca47b35d73d6302b/addendum). The map agrees with known vertices to 0.00249 voxels RMS. This measures consistency with the same export family. It cannot independently identify the physical sheet.
+**Comparison with the June source mesh.** [ate0339-rgb demonstrated a source-based repair](https://github.com/ScrollPrize/villa/issues/2923#issuecomment-7706878231) preserving the June UV grid. Prefer a verified parent mapping when available. This benchmark tests a fallback using only the exported mesh. After fitting, I sampled the public flattened intermediate using the UV mapping described by [ate0339-rgb](https://github.com/ate0339-rgb/vesuvius-seamcheck/tree/133390980db2879479f259e8ca47b35d73d6302b/addendum). The map agrees with known vertices to 0.00249 voxels RMS. This measures consistency with the same export family. It cannot independently identify the physical sheet.
 
 Across 715,536 missing vertices, XYZ RMSE to that source was **1.692 voxels for the bridge vs 2.940 for linear interpolation** between the same anchors. The bridge had lower RMSE at 43/43 stripe positions. Its 95th percentile error was 3.203 voxels and its worst error was 40.943 at row 1165, column 5333. No recurring eight-column gaps remained under the same detector. Of 89,378 runs with complete flanks, 114 had mean step length more than 10% from the local median.
 
-**Local CT.** I evaluated the real gap at columns [6406, 6414) in rows [1176, 1200) and columns [6398, 6422). The 192 missing cells span about 162.0 voxels by eight nominal steps. Median flank-to-flank distance was 184.3 voxels. CT refinement moved the thin-plate estimate by 2.558 voxels on average and at most 7.039 voxels. On these 192 cells the cropped bridge had XYZ RMSE 2.682 voxels against the same source. **CT increased it to 5.532**. Cropping changes the boundary conditions. Physical sheet position inside the gap is unknown.
+**Direct comparison with [Villa PR #3120](https://github.com/ScrollPrize/villa/pull/3120).** I ran its default array repair at `beae556abb`. On the 714,016 recurring vertices both filled, XYZ RMSE to the same source was 1.653 voxels for SheetSnap and 1.970 for the PR. The PR left 1,520 vertices unfilled. SheetSnap's RMSE there was **7.987 voxels**. Review those runs first. The [review list and replay instructions](https://github.com/Ranashubham19/vesuvius-sheetsnap/blob/v0.5.0/docs/evaluation/README.md) include both outcomes.
+
+**Ink prediction replay.** In 84 nearby masked windows with full support from both methods, mean absolute error against the published 0–255 scores was 1.224 for the bridge, 1.234 for the PR and 1.674 for a line. The PR reproduced more pixels exactly (92.91% vs 92.42%). This checks projection of existing predictions. It does not establish new readings or validate ink inside the real gaps.
+
+**Local CT.** I evaluated the real gap at columns [6406, 6414) in rows [1176, 1200) and columns [6398, 6422). The 192 missing cells occupy eight columns per row. There are nine intervals between the two valid flanks. Their median 3D separation was 184.3 voxels. CT refinement moved the thin-plate estimate by 2.558 voxels on average and at most 7.039 voxels. On these 192 cells the cropped bridge had XYZ RMSE 2.682 voxels against the same source. **CT increased it to 5.532**. Cropping changes the boundary conditions. Physical sheet position inside the gap is unknown.
 
 | Method | Mean CT | Median CT | P10 CT | ROI jumps >5 vx (%) |
 | --- | ---: | ---: | ---: | ---: |
@@ -204,6 +231,6 @@ bash scripts/check_native.sh ../villa --real
 
 ## Provenance
 
-Shubham Rana · [MIT code license](LICENSE). CT data, meshes and predictions come from the [Vesuvius Challenge](https://scrollprize.org/) Open Data bucket. Source data and derivative examples follow [the applicable data terms](https://scrollprize.org/data#licenses), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) unless otherwise specified. AI coding tools assisted with implementation, testing and writing. A fresh local S3 replay reproduced the benchmark JSON and seven PNGs byte-for-byte. Other platforms may differ slightly. See [verification notes](docs/verification.md) for run conditions and outstanding checks.
+Shubham Rana · [MIT code license](LICENSE). CT data, meshes and predictions come from the [Vesuvius Challenge](https://scrollprize.org/) Open Data bucket. Source data and derivative examples follow [the applicable data terms](https://scrollprize.org/data#licenses), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) unless otherwise specified. AI coding tools assisted with implementation, testing and writing. The local benchmark replay used cached public data. The live audit requests fresh crops from S3. Other platforms may differ slightly. See [verification notes](docs/verification.md) for run conditions and outstanding checks.
 
 **Scan citation.** Giorgio Angelotti, Stephen Parsons, Sean Johnson, Elian Rafael Dal Prà, Johannes Rudolph, Paul Tafforeau, Alessandro Mirone, Paul Henderson, Hendrik Schilling, Forrest McDonald, David Josey, Youssef Nader, C. Seth Parker, W. Brent Seales. *Vesuvius Challenge - CT Scans of Herculaneum Papyri*. Vesuvius Challenge.

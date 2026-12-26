@@ -67,7 +67,7 @@ class OmeZarrVolume:
             url = f"{self.source}/{rel_path.lstrip('/')}"
             last_err: Optional[Exception] = None
             for attempt in range(max(1, retries)):
-                req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.4.0"})
+                req = urllib.request.Request(url, headers={"User-Agent": "vesuvius-sheetsnap/0.5.0"})
                 try:
                     with urllib.request.urlopen(req, timeout=timeout) as resp:
                         return resp.read()

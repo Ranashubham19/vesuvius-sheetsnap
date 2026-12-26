@@ -75,3 +75,73 @@ def veto_crossings(original, proposed, neighbors):
     for source, dest in zip(before, after):
         dest[blocked] = source[blocked]
     return blocked
+
+
+def _point_triangle_squared(p, triangles):
+    """Squared distance to closed triangles, including edges and collapsed faces."""
+    a, b, c = triangles.transpose(1, 0, 2)
+
+    def dot(u, v):
+        return np.einsum("ij,ij->i", u, v)
+
+    n = np.cross(b-a, c-a)
+    area2 = dot(n, n)
+    inside = area2 > 0
+    closest = np.full(len(p), np.inf)
+    for u, v in ((a, b), (b, c), (c, a)):
+        e, delta = v-u, p-u
+        inside &= dot(np.cross(e, delta), n) >= 0
+        length2 = dot(e, e)
+        t = np.divide(dot(delta, e), length2, out=np.zeros_like(length2), where=length2 > 0)
+        offset = delta - np.clip(t, 0, 1)[:, None]*e
+        closest = np.minimum(closest, dot(offset, offset))
+    closest[inside] = dot(p-a, n)[inside]**2 / area2[inside]
+    return closest
+
+
+def neighbor_distances(points, neighbors, radius):
+    """Minimum distance to vertices and complete triangles, capped at radius.
+
+    Retain isolated vertices even when no triangle can be formed. Chunk the
+    surface scan to avoid allocating a dense copy of every neighboring grid.
+    """
+    points = np.asarray(points, dtype=float).reshape(-1, 3)
+    squared = np.full(len(points), float(radius)**2)
+    if not neighbors or radius <= 0 or not len(points):
+        return np.sqrt(squared)
+    tree = cKDTree(points)
+    lo, hi = points.min(axis=0)-radius, points.max(axis=0)+radius
+
+    def check(faces):
+        centers = faces.mean(axis=1)
+        bounds = np.linalg.norm(faces-centers[:, None], axis=2).max(axis=1) + radius
+        # Split dense neighborhoods before materializing candidate pairs.
+        counts = tree.query_ball_point(centers, bounds, return_length=True)
+        if not counts.any():
+            return
+        if counts.sum() > 65536 and len(faces) > 1:
+            mid = len(faces)//2
+            check(faces[:mid])
+            check(faces[mid:])
+            return
+        indices = np.concatenate(tree.query_ball_point(centers, bounds)).astype(np.intp)
+        ids = np.repeat(np.arange(len(faces)), counts)
+        for start in range(0, len(ids), 65536):
+            sl = slice(start, start+65536)
+            i = indices[sl]
+            d2 = _point_triangle_squared(points[i], faces[ids[sl]])
+            np.minimum.at(squared, i, d2)
+
+    for neighbor in neighbors:
+        step = max(1, 131072 // neighbor.shape[1])
+        for start in range(0, neighbor.shape[0], step):
+            rows = slice(start, start+step)
+            a = np.stack([v[rows] for v in (neighbor.x, neighbor.y, neighbor.z)], axis=-1)
+            keep = neighbor.valid[rows] & np.all((a >= lo) & (a <= hi), axis=-1)
+            if keep.any():
+                local = cKDTree(a[keep])
+                d, _ = local.query(points, distance_upper_bound=radius)
+                np.minimum(squared, d*d, out=squared)
+        for faces in _triangles(neighbor, lo, hi):
+            check(faces)
+    return np.sqrt(squared)

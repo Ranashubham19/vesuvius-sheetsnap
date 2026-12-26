@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import List, Optional
+
+import numpy as np
 
 from .baselines import geometric_harmonic_inpaint, local_peak_snap
 from .ct_profile import SheetProfileConfig
@@ -18,6 +21,7 @@ from .render import (
     save_snapping_comparison_figure,
 )
 from .repair import recurring_stripes, RepairConfig, detect_and_fix_sheet_switches
+from .review import priority_switch_mask
 from .solver import SnapConfig
 from .tifxyz_io import export_obj, export_vc3d_points_json, read_tifxyz, write_tifxyz
 from .tiled import TileConfig, inpaint_holes_tiled, snap_surface_tiled
@@ -89,10 +93,15 @@ def build_parser() -> argparse.ArgumentParser:
     s_inp.add_argument("--compare-fig", type=str, default=None)
 
     # 3. fix-switches
-    s_sw = sub.add_parser("fix-switches", help="Detect localized sheet-switch jumps/collisions and repair via CT/Hybrid bridging.")
-    _add_common_args(s_sw)
+    s_sw = sub.add_parser("fix-switches", allow_abbrev=False,
+                          help="Mark possible sheet switches for review. Default leaves coordinates unchanged.")
+    _add_common_args(s_sw, require_volume=False)
+    s_sw.add_argument("--propose-repair", action="store_true",
+                      help="Experimentally edit interior patches using --volume. Inspect every change.")
+    s_sw.add_argument("--priority-points", action="store_true",
+                      help="Export only strong, coherent steps as VC3D markers. Can miss true switches.")
     s_sw.add_argument("--jump-threshold", type=float, default=4.0, help="Normal-step jump threshold in voxels.")
-    s_sw.add_argument("--min-winding-dist", type=float, default=4.0, help="Min allowed distance to neighbor winding in voxels.")
+    s_sw.add_argument("--min-winding-dist", type=float, default=4.0, help="Flag proximity to neighbor vertices or faces below this distance in voxels.")
 
     return p
 
@@ -101,7 +110,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     geom = getattr(args, "geometry_only", False)
-    if not geom and not args.volume:
+    review = args.cmd == "fix-switches" and not args.propose_repair
+    if args.cmd == "fix-switches":
+        if args.priority_points and not args.vc3d_points:
+            parser.error("--priority-points requires --vc3d-points")
+        if args.upsample != 1:
+            parser.error("Switch review requires the native grid. Omit --upsample.")
+        if args.propose_repair and not args.volume:
+            parser.error("--propose-repair requires --volume")
+        if review and (args.volume or args.surface_pred):
+            print("Review only. CT and predictions are ignored. No repairs requested.", file=sys.stderr)
+    if not review and not geom and not args.volume:
         parser.error("--volume is required unless using --geometry-only")
     if geom and (args.compare_fig or args.surface_pred or args.snap_whole or args.neighbor):
         parser.error("--geometry-only cannot use CT comparisons, snapping or neighbor constraints")
@@ -118,11 +137,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     large = mesh.valid.size > 1_000_000
     if large and (getattr(args, "compare_fig", None) or args.cmd == "fix-switches"):
         parser.error("Full-grid rendering and switch detection require a smaller --crop")
-    vol = None if geom else OmeZarrVolume(args.volume, level=args.level, voxel_size_um=args.voxel_size_um, disk_cache_dir=args.cache_dir)
+    vol = None if geom or review else OmeZarrVolume(args.volume, level=args.level, voxel_size_um=args.voxel_size_um, disk_cache_dir=args.cache_dir)
     pred_cache = (Path(args.cache_dir) / "surface_pred") if args.cache_dir else None
     pred_vol = (
         OmeZarrVolume(args.surface_pred, level=args.level, voxel_size_um=args.voxel_size_um, disk_cache_dir=pred_cache)
-        if args.surface_pred
+        if args.surface_pred and not review
         else None
     )
     neighbors = [read_tifxyz(n) for n in args.neighbor]
@@ -146,7 +165,6 @@ def main(argv: Optional[List[str]] = None) -> int:
             export_obj(res.mesh, args.export_obj)
         if args.vc3d_points:
             # Export largest displacement hotspots (> p95) for quick VC3D visual QA
-            import numpy as np
             abs_d = np.abs(res.offsets_vx)
             thr = float(np.percentile(abs_d[res.mesh.valid], 98)) if np.any(res.mesh.valid) else 0.0
             hot = res.mesh.valid & (abs_d >= max(thr, 1.0))
@@ -211,7 +229,6 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.export_obj:
             export_obj(res.mesh, args.export_obj)
         if args.vc3d_points:
-            import numpy as np
             pts = res.mesh.xyz[res.repaired_mask] if res.repaired_mask.any() else np.zeros((0, 3), dtype=np.float32)
             export_vc3d_points_json(
                 pts,
@@ -260,21 +277,39 @@ def main(argv: Optional[List[str]] = None) -> int:
             neighbor_meshes=neighbors or None,
             surface_pred_volume=pred_vol,
             tile_config=tcfg,
+            propose_repair=args.propose_repair,
         )
-        write_tifxyz(res.mesh, args.out, write_mask=args.write_mask)
+        if res.suspect_mask is None:
+            raise RuntimeError("Missing switch review mask")
+        changed = mesh.valid & np.any(res.mesh.xyz != mesh.xyz, axis=-1)
+        if not np.array_equal(mesh.valid, res.mesh.valid) or np.any(changed & ~res.repaired_mask):
+            raise RuntimeError("Switch proposal changed geometry outside the proposed region")
+        if review and np.any(changed):
+            raise RuntimeError("Review mode cannot change coordinates")
+        priority = priority_switch_mask(mesh, res.suspect_mask)
+        markers = priority if args.priority_points else res.suspect_mask
+        report = dict(res.stats, priority_cells=int(priority.sum()),
+                      marker_mode=("priority" if args.priority_points else "raw") if args.vc3d_points else None,
+                      mode="review" if review else "experimental_proposal",
+                      changed_cells=int(changed.sum()), crop=crop,
+                      warning="Raw flags can be false alarms. No flags does not establish winding identity.")
+        report["proposed_cells"] = report.pop("repaired_cells", int(res.repaired_mask.sum()))
+        out = write_tifxyz(res.mesh, args.out, write_mask=args.write_mask)
+        np.save(out / "switch_suspects.npy", res.suspect_mask, allow_pickle=False)
+        np.save(out / "switch_priority.npy", priority, allow_pickle=False)
+        np.save(out / "switch_changed.npy", changed, allow_pickle=False)
+        (out / "switch_review.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         if args.export_obj:
             export_obj(res.mesh, args.export_obj)
         if args.vc3d_points:
-            import numpy as np
-            pts = res.mesh.xyz[res.repaired_mask] if res.repaired_mask.any() else np.zeros((0, 3), dtype=np.float32)
             export_vc3d_points_json(
-                pts,
+                mesh.xyz[markers],
                 args.vc3d_points,
-                collection_name="sheetsnap_fixed_switches",
+                collection_name="sheetsnap_priority" if args.priority_points else "sheetsnap_original_suspects",
                 color_rgb=(1.0, 0.25, 0.25),
-                metadata={"repaired_cells": int(res.repaired_mask.sum()), "mesh": res.mesh.name},
+                metadata={"suspect_cells": int(res.suspect_mask.sum()), "mesh": mesh.name},
             )
-        print(json.dumps(res.stats, indent=2))
+        print(json.dumps(report, indent=2))
         return 0
 
     return 1

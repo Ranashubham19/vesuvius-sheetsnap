@@ -21,4 +21,3 @@ scipy==1.18.1
 tifffile==2026.12.12
 typing_extensions==4.16.0
 tzdata==2026.6
-zarr==3.5.0

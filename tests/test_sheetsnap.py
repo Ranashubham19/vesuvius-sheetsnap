@@ -251,7 +251,7 @@ def test_sheet_switch_detection_and_unjumping(tmp_path: Path) -> None:
         min_neighbor_winding_dist_vx=4.0,
         snap_config=SnapConfig(profile=SheetProfileConfig(search_radius_vx=10.0, step_vx=0.5)),
     )
-    fixed = detect_and_fix_sheet_switches(jumped, vol, config=rcfg, neighbor_meshes=[outer_nbr])
+    fixed = detect_and_fix_sheet_switches(jumped, vol, config=rcfg, neighbor_meshes=[outer_nbr], propose_repair=True)
 
     before_rmse = float(np.sqrt(np.mean(np.linalg.norm(jumped.xyz[patch] - gt.xyz[patch], axis=-1) ** 2)))
     after_rmse = float(np.sqrt(np.mean(np.linalg.norm(fixed.mesh.xyz[patch] - gt.xyz[patch], axis=-1) ** 2)))
@@ -530,6 +530,7 @@ def test_sheet_switch_unjumping_without_neighbor_and_coarse_curvature_safety(tmp
     fixed = detect_and_fix_sheet_switches(
         jumped,
         vol,
+        propose_repair=True,
         config=RepairConfig(
             normal_step_jump_threshold_vx=4.0,
             snap_config=SnapConfig(profile=SheetProfileConfig(search_radius_vx=10.0, step_vx=0.5)),

@@ -8,8 +8,8 @@
   "additional_general_targets": 10776,
   "known_coordinates_bit_identical": true,
   "ct_sampled": false,
-  "load_and_detect_s": 7.813119201999825,
-  "bridge_s": 10.857755386999997,
-  "total_s": 42.119480149999845,
-  "peak_rss_kib_linux": 1559088
+  "load_and_detect_s": 14.843242735001695,
+  "bridge_s": 11.379939113998262,
+  "total_s": 54.029722670999035,
+  "peak_rss_kib_linux": 1555040
 }

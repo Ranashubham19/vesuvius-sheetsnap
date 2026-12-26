@@ -1,0 +1,3223 @@
+{
+  "all_controls": {
+    "bridge": {
+      "above_16": 7825,
+      "absolute_sum": 527804,
+      "exact": 407278,
+      "exact_fraction": 0.9249591206395349,
+      "mae": 1.1986827761627907,
+      "pixels": 440320
+    },
+    "linear": {
+      "above_16": 9878,
+      "absolute_sum": 744873,
+      "exact": 400946,
+      "exact_fraction": 0.9105786700581395,
+      "mae": 1.6916628815406978,
+      "pixels": 440320
+    },
+    "original": {
+      "above_16": 10,
+      "absolute_sum": 650,
+      "exact": 440278,
+      "exact_fraction": 0.9999046148255814,
+      "mae": 0.0014761991279069768,
+      "pixels": 440320
+    }
+  },
+  "controls": [
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 201,
+          "exact": 4986,
+          "mae": 0.0392578125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 6,
+          "absolute_sum": 812,
+          "exact": 4760,
+          "mae": 0.15859375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 4,
+          "exact": 5119,
+          "mae": 0.00078125,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 4,
+          "absolute_sum": 642,
+          "exact": 4868,
+          "mae": 0.125390625,
+          "pixels": 5120
+        }
+      },
+      "start": 4650
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 333,
+          "absolute_sum": 26064,
+          "exact": 4055,
+          "mae": 5.090625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 134,
+          "absolute_sum": 10349,
+          "exact": 4621,
+          "mae": 2.0212890625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 1,
+          "exact": 5119,
+          "mae": 0.0001953125,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 162,
+          "absolute_sum": 12165,
+          "exact": 4602,
+          "mae": 2.3759765625,
+          "pixels": 5120
+        }
+      },
+      "start": 4690
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 17,
+          "absolute_sum": 1981,
+          "exact": 4585,
+          "mae": 0.3869140625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 27,
+          "absolute_sum": 2649,
+          "exact": 4428,
+          "mae": 0.5173828125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 10,
+          "absolute_sum": 1388,
+          "exact": 4666,
+          "mae": 0.27109375,
+          "pixels": 5120
+        }
+      },
+      "start": 4734
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 51,
+          "absolute_sum": 3730,
+          "exact": 4552,
+          "mae": 0.728515625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 49,
+          "absolute_sum": 3555,
+          "exact": 4499,
+          "mae": 0.6943359375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 56,
+          "absolute_sum": 3978,
+          "exact": 4553,
+          "mae": 0.776953125,
+          "pixels": 5120
+        }
+      },
+      "start": 4774
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 249,
+          "exact": 4879,
+          "mae": 0.0486328125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 359,
+          "exact": 4795,
+          "mae": 0.0701171875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 374,
+          "exact": 4766,
+          "mae": 0.073046875,
+          "pixels": 5120
+        }
+      },
+      "start": 4814
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 25,
+          "absolute_sum": 1199,
+          "exact": 4896,
+          "mae": 0.2341796875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 30,
+          "absolute_sum": 1908,
+          "exact": 4746,
+          "mae": 0.37265625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 21,
+          "absolute_sum": 891,
+          "exact": 4984,
+          "mae": 0.1740234375,
+          "pixels": 5120
+        }
+      },
+      "start": 4854
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 235,
+          "exact": 4908,
+          "mae": 0.0458984375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 273,
+          "exact": 4865,
+          "mae": 0.0533203125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 216,
+          "exact": 4919,
+          "mae": 0.0421875,
+          "pixels": 5120
+        }
+      },
+      "start": 4898
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 69,
+          "exact": 5054,
+          "mae": 0.0134765625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 87,
+          "exact": 5040,
+          "mae": 0.0169921875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 56,
+          "exact": 5068,
+          "mae": 0.0109375,
+          "pixels": 5120
+        }
+      },
+      "start": 4938
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 125,
+          "exact": 5007,
+          "mae": 0.0244140625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 129,
+          "exact": 5001,
+          "mae": 0.0251953125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 92,
+          "exact": 5031,
+          "mae": 0.01796875,
+          "pixels": 5120
+        }
+      },
+      "start": 4982
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 61,
+          "exact": 5059,
+          "mae": 0.0119140625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 43,
+          "exact": 5077,
+          "mae": 0.0083984375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 36,
+          "exact": 5084,
+          "mae": 0.00703125,
+          "pixels": 5120
+        }
+      },
+      "start": 5022
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 31,
+          "absolute_sum": 1499,
+          "exact": 5011,
+          "mae": 0.2927734375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 30,
+          "absolute_sum": 1515,
+          "exact": 4959,
+          "mae": 0.2958984375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 36,
+          "absolute_sum": 1979,
+          "exact": 4993,
+          "mae": 0.3865234375,
+          "pixels": 5120
+        }
+      },
+      "start": 5062
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 7,
+          "absolute_sum": 616,
+          "exact": 4992,
+          "mae": 0.1203125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 17,
+          "absolute_sum": 1412,
+          "exact": 4917,
+          "mae": 0.27578125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 10,
+          "absolute_sum": 815,
+          "exact": 4958,
+          "mae": 0.1591796875,
+          "pixels": 5120
+        }
+      },
+      "start": 5102
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 19,
+          "absolute_sum": 1210,
+          "exact": 4921,
+          "mae": 0.236328125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 33,
+          "absolute_sum": 1755,
+          "exact": 4880,
+          "mae": 0.3427734375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 2,
+          "exact": 5118,
+          "mae": 0.000390625,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 23,
+          "absolute_sum": 1733,
+          "exact": 4917,
+          "mae": 0.3384765625,
+          "pixels": 5120
+        }
+      },
+      "start": 5146
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 68,
+          "absolute_sum": 4170,
+          "exact": 4886,
+          "mae": 0.814453125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 31,
+          "absolute_sum": 1951,
+          "exact": 4999,
+          "mae": 0.3810546875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 23,
+          "absolute_sum": 1156,
+          "exact": 5035,
+          "mae": 0.22578125,
+          "pixels": 5120
+        }
+      },
+      "start": 5186
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 198,
+          "absolute_sum": 11864,
+          "exact": 4549,
+          "mae": 2.3171875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 226,
+          "absolute_sum": 15146,
+          "exact": 4394,
+          "mae": 2.958203125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 146,
+          "absolute_sum": 9693,
+          "exact": 4683,
+          "mae": 1.8931640625,
+          "pixels": 5120
+        }
+      },
+      "start": 5230
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 2,
+          "absolute_sum": 334,
+          "exact": 4944,
+          "mae": 0.065234375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 2,
+          "absolute_sum": 342,
+          "exact": 4947,
+          "mae": 0.066796875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 3,
+          "absolute_sum": 399,
+          "exact": 4926,
+          "mae": 0.0779296875,
+          "pixels": 5120
+        }
+      },
+      "start": 5270
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 4,
+          "absolute_sum": 412,
+          "exact": 4984,
+          "mae": 0.08046875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 6,
+          "absolute_sum": 439,
+          "exact": 4995,
+          "mae": 0.0857421875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 5,
+          "absolute_sum": 353,
+          "exact": 5015,
+          "mae": 0.0689453125,
+          "pixels": 5120
+        }
+      },
+      "start": 5310
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 188,
+          "absolute_sum": 10669,
+          "exact": 4437,
+          "mae": 2.0837890625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 232,
+          "absolute_sum": 13114,
+          "exact": 4343,
+          "mae": 2.561328125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 160,
+          "absolute_sum": 9289,
+          "exact": 4522,
+          "mae": 1.8142578125,
+          "pixels": 5120
+        }
+      },
+      "start": 5350
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 54,
+          "absolute_sum": 3151,
+          "exact": 4856,
+          "mae": 0.6154296875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 73,
+          "absolute_sum": 4390,
+          "exact": 4647,
+          "mae": 0.857421875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 61,
+          "absolute_sum": 3664,
+          "exact": 4834,
+          "mae": 0.715625,
+          "pixels": 5120
+        }
+      },
+      "start": 5394
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 116,
+          "exact": 5007,
+          "mae": 0.02265625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 105,
+          "exact": 5017,
+          "mae": 0.0205078125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 166,
+          "exact": 4955,
+          "mae": 0.032421875,
+          "pixels": 5120
+        }
+      },
+      "start": 5434
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 164,
+          "absolute_sum": 9417,
+          "exact": 4619,
+          "mae": 1.8392578125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 218,
+          "absolute_sum": 13333,
+          "exact": 4337,
+          "mae": 2.6041015625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 158,
+          "absolute_sum": 12103,
+          "exact": 4585,
+          "mae": 2.3638671875,
+          "pixels": 5120
+        }
+      },
+      "start": 5478
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 102,
+          "absolute_sum": 7695,
+          "exact": 4758,
+          "mae": 1.5029296875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 201,
+          "absolute_sum": 15249,
+          "exact": 4533,
+          "mae": 2.9783203125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 103,
+          "absolute_sum": 6673,
+          "exact": 4796,
+          "mae": 1.3033203125,
+          "pixels": 5120
+        }
+      },
+      "start": 5518
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 18,
+          "absolute_sum": 946,
+          "exact": 5002,
+          "mae": 0.184765625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 14,
+          "absolute_sum": 811,
+          "exact": 5014,
+          "mae": 0.1583984375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 22,
+          "absolute_sum": 1143,
+          "exact": 4999,
+          "mae": 0.2232421875,
+          "pixels": 5120
+        }
+      },
+      "start": 5558
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 6,
+          "exact": 5115,
+          "mae": 0.001171875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 10,
+          "exact": 5115,
+          "mae": 0.001953125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 1,
+          "absolute_sum": 23,
+          "exact": 5117,
+          "mae": 0.0044921875,
+          "pixels": 5120
+        }
+      },
+      "start": 5598
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 18,
+          "absolute_sum": 2151,
+          "exact": 5012,
+          "mae": 0.4201171875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 17,
+          "absolute_sum": 1671,
+          "exact": 5039,
+          "mae": 0.3263671875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 7,
+          "absolute_sum": 531,
+          "exact": 5074,
+          "mae": 0.1037109375,
+          "pixels": 5120
+        }
+      },
+      "start": 5642
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 81,
+          "absolute_sum": 6353,
+          "exact": 4947,
+          "mae": 1.2408203125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 44,
+          "absolute_sum": 3258,
+          "exact": 5002,
+          "mae": 0.636328125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 2,
+          "absolute_sum": 158,
+          "exact": 5118,
+          "mae": 0.030859375,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 123,
+          "absolute_sum": 10183,
+          "exact": 4886,
+          "mae": 1.9888671875,
+          "pixels": 5120
+        }
+      },
+      "start": 5682
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 11,
+          "absolute_sum": 644,
+          "exact": 4927,
+          "mae": 0.12578125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 10,
+          "absolute_sum": 822,
+          "exact": 4820,
+          "mae": 0.160546875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 6,
+          "absolute_sum": 512,
+          "exact": 4906,
+          "mae": 0.1,
+          "pixels": 5120
+        }
+      },
+      "start": 5726
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 25,
+          "absolute_sum": 1195,
+          "exact": 4981,
+          "mae": 0.2333984375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 57,
+          "absolute_sum": 2647,
+          "exact": 4903,
+          "mae": 0.5169921875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 33,
+          "absolute_sum": 1738,
+          "exact": 4929,
+          "mae": 0.339453125,
+          "pixels": 5120
+        }
+      },
+      "start": 5766
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 21,
+          "absolute_sum": 1696,
+          "exact": 4627,
+          "mae": 0.33125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 45,
+          "absolute_sum": 2973,
+          "exact": 4576,
+          "mae": 0.5806640625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 10,
+          "absolute_sum": 1174,
+          "exact": 4654,
+          "mae": 0.229296875,
+          "pixels": 5120
+        }
+      },
+      "start": 5806
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 309,
+          "absolute_sum": 20404,
+          "exact": 4292,
+          "mae": 3.98515625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 399,
+          "absolute_sum": 26126,
+          "exact": 3967,
+          "mae": 5.102734375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 1,
+          "absolute_sum": 52,
+          "exact": 5119,
+          "mae": 0.01015625,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 347,
+          "absolute_sum": 21538,
+          "exact": 4198,
+          "mae": 4.206640625,
+          "pixels": 5120
+        }
+      },
+      "start": 5846
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 5,
+          "absolute_sum": 1066,
+          "exact": 4558,
+          "mae": 0.208203125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 12,
+          "absolute_sum": 2017,
+          "exact": 4167,
+          "mae": 0.3939453125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 4,
+          "absolute_sum": 1040,
+          "exact": 4613,
+          "mae": 0.203125,
+          "pixels": 5120
+        }
+      },
+      "start": 5890
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 111,
+          "absolute_sum": 6549,
+          "exact": 4311,
+          "mae": 1.2791015625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 118,
+          "absolute_sum": 7038,
+          "exact": 4192,
+          "mae": 1.374609375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 1,
+          "exact": 5119,
+          "mae": 0.0001953125,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 100,
+          "absolute_sum": 6514,
+          "exact": 4289,
+          "mae": 1.272265625,
+          "pixels": 5120
+        }
+      },
+      "start": 5930
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 115,
+          "absolute_sum": 6428,
+          "exact": 4497,
+          "mae": 1.25546875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 79,
+          "absolute_sum": 4949,
+          "exact": 4628,
+          "mae": 0.9666015625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 165,
+          "absolute_sum": 9573,
+          "exact": 4550,
+          "mae": 1.8697265625,
+          "pixels": 5120
+        }
+      },
+      "start": 5974
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 253,
+          "absolute_sum": 16908,
+          "exact": 4462,
+          "mae": 3.30234375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 266,
+          "absolute_sum": 17929,
+          "exact": 4417,
+          "mae": 3.5017578125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 268,
+          "absolute_sum": 18909,
+          "exact": 4419,
+          "mae": 3.6931640625,
+          "pixels": 5120
+        }
+      },
+      "start": 6014
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 2,
+          "absolute_sum": 529,
+          "exact": 4912,
+          "mae": 0.1033203125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 1,
+          "absolute_sum": 387,
+          "exact": 4936,
+          "mae": 0.0755859375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 3,
+          "absolute_sum": 724,
+          "exact": 4911,
+          "mae": 0.14140625,
+          "pixels": 5120
+        }
+      },
+      "start": 6054
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 20,
+          "absolute_sum": 1734,
+          "exact": 4764,
+          "mae": 0.338671875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 11,
+          "absolute_sum": 987,
+          "exact": 4848,
+          "mae": 0.1927734375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 1,
+          "absolute_sum": 70,
+          "exact": 5119,
+          "mae": 0.013671875,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 12,
+          "absolute_sum": 1110,
+          "exact": 4814,
+          "mae": 0.216796875,
+          "pixels": 5120
+        }
+      },
+      "start": 6094
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 26,
+          "absolute_sum": 1549,
+          "exact": 4913,
+          "mae": 0.3025390625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 17,
+          "absolute_sum": 1278,
+          "exact": 5013,
+          "mae": 0.249609375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 12,
+          "absolute_sum": 698,
+          "exact": 5014,
+          "mae": 0.136328125,
+          "pixels": 5120
+        }
+      },
+      "start": 6138
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 208,
+          "absolute_sum": 15397,
+          "exact": 4455,
+          "mae": 3.0072265625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 237,
+          "absolute_sum": 16952,
+          "exact": 4445,
+          "mae": 3.3109375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 19,
+          "exact": 5118,
+          "mae": 0.0037109375,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 142,
+          "absolute_sum": 9354,
+          "exact": 4687,
+          "mae": 1.826953125,
+          "pixels": 5120
+        }
+      },
+      "start": 6178
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 266,
+          "absolute_sum": 25917,
+          "exact": 4598,
+          "mae": 5.0619140625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 626,
+          "absolute_sum": 72599,
+          "exact": 3994,
+          "mae": 14.1794921875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 14,
+          "exact": 5118,
+          "mae": 0.002734375,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 284,
+          "absolute_sum": 25010,
+          "exact": 4526,
+          "mae": 4.884765625,
+          "pixels": 5120
+        }
+      },
+      "start": 6222
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 59,
+          "absolute_sum": 2942,
+          "exact": 4919,
+          "mae": 0.574609375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 45,
+          "absolute_sum": 2885,
+          "exact": 4903,
+          "mae": 0.5634765625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 32,
+          "absolute_sum": 1696,
+          "exact": 4960,
+          "mae": 0.33125,
+          "pixels": 5120
+        }
+      },
+      "start": 6262
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 85,
+          "absolute_sum": 4793,
+          "exact": 4783,
+          "mae": 0.9361328125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 126,
+          "absolute_sum": 7414,
+          "exact": 4698,
+          "mae": 1.448046875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 45,
+          "absolute_sum": 2986,
+          "exact": 4941,
+          "mae": 0.583203125,
+          "pixels": 5120
+        }
+      },
+      "start": 6302
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 131,
+          "exact": 5026,
+          "mae": 0.0255859375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 118,
+          "exact": 5024,
+          "mae": 0.023046875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 79,
+          "exact": 5051,
+          "mae": 0.0154296875,
+          "pixels": 5120
+        }
+      },
+      "start": 6342
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 106,
+          "exact": 5070,
+          "mae": 0.020703125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 2,
+          "absolute_sum": 175,
+          "exact": 5059,
+          "mae": 0.0341796875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 1,
+          "absolute_sum": 202,
+          "exact": 5055,
+          "mae": 0.039453125,
+          "pixels": 5120
+        }
+      },
+      "start": 6386
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 142,
+          "absolute_sum": 9433,
+          "exact": 4611,
+          "mae": 1.8423828125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 98,
+          "absolute_sum": 7461,
+          "exact": 4520,
+          "mae": 1.4572265625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 4,
+          "exact": 5119,
+          "mae": 0.00078125,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 101,
+          "absolute_sum": 9273,
+          "exact": 4658,
+          "mae": 1.8111328125,
+          "pixels": 5120
+        }
+      },
+      "start": 6426
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 140,
+          "absolute_sum": 9588,
+          "exact": 4604,
+          "mae": 1.87265625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 145,
+          "absolute_sum": 9281,
+          "exact": 4617,
+          "mae": 1.8126953125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 95,
+          "absolute_sum": 6073,
+          "exact": 4770,
+          "mae": 1.1861328125,
+          "pixels": 5120
+        }
+      },
+      "start": 6470
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 213,
+          "exact": 5024,
+          "mae": 0.0416015625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 204,
+          "exact": 5026,
+          "mae": 0.03984375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 196,
+          "exact": 5005,
+          "mae": 0.03828125,
+          "pixels": 5120
+        }
+      },
+      "start": 6510
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 62,
+          "absolute_sum": 5403,
+          "exact": 4877,
+          "mae": 1.0552734375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 118,
+          "absolute_sum": 11199,
+          "exact": 4854,
+          "mae": 2.1873046875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 74,
+          "absolute_sum": 6175,
+          "exact": 4850,
+          "mae": 1.2060546875,
+          "pixels": 5120
+        }
+      },
+      "start": 6550
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 58,
+          "exact": 5062,
+          "mae": 0.011328125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 85,
+          "exact": 5035,
+          "mae": 0.0166015625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 81,
+          "exact": 5039,
+          "mae": 0.0158203125,
+          "pixels": 5120
+        }
+      },
+      "start": 6590
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 49,
+          "exact": 5078,
+          "mae": 0.0095703125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 25,
+          "exact": 5095,
+          "mae": 0.0048828125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 43,
+          "exact": 5083,
+          "mae": 0.0083984375,
+          "pixels": 5120
+        }
+      },
+      "start": 6634
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 18,
+          "exact": 5102,
+          "mae": 0.003515625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 16,
+          "exact": 5104,
+          "mae": 0.003125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 11,
+          "exact": 5109,
+          "mae": 0.0021484375,
+          "pixels": 5120
+        }
+      },
+      "start": 6674
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 142,
+          "exact": 4990,
+          "mae": 0.027734375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 131,
+          "exact": 5001,
+          "mae": 0.0255859375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 137,
+          "exact": 4991,
+          "mae": 0.0267578125,
+          "pixels": 5120
+        }
+      },
+      "start": 6718
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 134,
+          "absolute_sum": 7459,
+          "exact": 4704,
+          "mae": 1.4568359375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 105,
+          "absolute_sum": 5758,
+          "exact": 4729,
+          "mae": 1.124609375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 13,
+          "exact": 5119,
+          "mae": 0.0025390625,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 77,
+          "absolute_sum": 4484,
+          "exact": 4850,
+          "mae": 0.87578125,
+          "pixels": 5120
+        }
+      },
+      "start": 6758
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 41,
+          "exact": 5090,
+          "mae": 0.0080078125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 70,
+          "exact": 5082,
+          "mae": 0.013671875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 48,
+          "exact": 5090,
+          "mae": 0.009375,
+          "pixels": 5120
+        }
+      },
+      "start": 6798
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 21,
+          "absolute_sum": 1590,
+          "exact": 4799,
+          "mae": 0.310546875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 80,
+          "absolute_sum": 5282,
+          "exact": 4380,
+          "mae": 1.031640625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 19,
+          "absolute_sum": 1703,
+          "exact": 4716,
+          "mae": 0.3326171875,
+          "pixels": 5120
+        }
+      },
+      "start": 6838
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 317,
+          "absolute_sum": 19327,
+          "exact": 4126,
+          "mae": 3.7748046875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 313,
+          "absolute_sum": 18784,
+          "exact": 4087,
+          "mae": 3.66875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 6,
+          "exact": 5117,
+          "mae": 0.001171875,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 310,
+          "absolute_sum": 20408,
+          "exact": 4175,
+          "mae": 3.9859375,
+          "pixels": 5120
+        }
+      },
+      "start": 6882
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 132,
+          "exact": 4991,
+          "mae": 0.02578125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 118,
+          "exact": 5004,
+          "mae": 0.023046875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 120,
+          "exact": 5001,
+          "mae": 0.0234375,
+          "pixels": 5120
+        }
+      },
+      "start": 6922
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 212,
+          "absolute_sum": 12636,
+          "exact": 4325,
+          "mae": 2.46796875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 170,
+          "absolute_sum": 10564,
+          "exact": 4136,
+          "mae": 2.06328125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 1,
+          "absolute_sum": 26,
+          "exact": 5118,
+          "mae": 0.005078125,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 134,
+          "absolute_sum": 8541,
+          "exact": 4325,
+          "mae": 1.6681640625,
+          "pixels": 5120
+        }
+      },
+      "start": 6966
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 42,
+          "absolute_sum": 3626,
+          "exact": 4927,
+          "mae": 0.708203125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 28,
+          "absolute_sum": 1945,
+          "exact": 4976,
+          "mae": 0.3798828125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 41,
+          "absolute_sum": 3542,
+          "exact": 4899,
+          "mae": 0.691796875,
+          "pixels": 5120
+        }
+      },
+      "start": 7006
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 14,
+          "absolute_sum": 1317,
+          "exact": 4811,
+          "mae": 0.2572265625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 27,
+          "absolute_sum": 2077,
+          "exact": 4700,
+          "mae": 0.4056640625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        }
+      },
+      "start": 7050
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 21,
+          "absolute_sum": 1317,
+          "exact": 4992,
+          "mae": 0.2572265625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 12,
+          "absolute_sum": 601,
+          "exact": 5039,
+          "mae": 0.1173828125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 21,
+          "absolute_sum": 1427,
+          "exact": 4979,
+          "mae": 0.2787109375,
+          "pixels": 5120
+        }
+      },
+      "start": 7090
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 363,
+          "absolute_sum": 27924,
+          "exact": 4044,
+          "mae": 5.45390625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 644,
+          "absolute_sum": 58042,
+          "exact": 3378,
+          "mae": 11.336328125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 55,
+          "exact": 5114,
+          "mae": 0.0107421875,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 402,
+          "absolute_sum": 32839,
+          "exact": 4013,
+          "mae": 6.4138671875,
+          "pixels": 5120
+        }
+      },
+      "start": 7130
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 111,
+          "absolute_sum": 6790,
+          "exact": 4703,
+          "mae": 1.326171875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 104,
+          "absolute_sum": 6448,
+          "exact": 4768,
+          "mae": 1.259375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 1,
+          "absolute_sum": 45,
+          "exact": 5119,
+          "mae": 0.0087890625,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 103,
+          "absolute_sum": 6021,
+          "exact": 4764,
+          "mae": 1.1759765625,
+          "pixels": 5120
+        }
+      },
+      "start": 7170
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 99,
+          "absolute_sum": 5944,
+          "exact": 4516,
+          "mae": 1.1609375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 57,
+          "absolute_sum": 3417,
+          "exact": 4750,
+          "mae": 0.6673828125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 45,
+          "absolute_sum": 3007,
+          "exact": 4795,
+          "mae": 0.5873046875,
+          "pixels": 5120
+        }
+      },
+      "start": 7214
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 341,
+          "absolute_sum": 21149,
+          "exact": 4123,
+          "mae": 4.1306640625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 523,
+          "absolute_sum": 32987,
+          "exact": 3733,
+          "mae": 6.4427734375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 235,
+          "absolute_sum": 13918,
+          "exact": 4508,
+          "mae": 2.718359375,
+          "pixels": 5120
+        }
+      },
+      "start": 7254
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 492,
+          "absolute_sum": 39432,
+          "exact": 3687,
+          "mae": 7.7015625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 337,
+          "absolute_sum": 22837,
+          "exact": 3919,
+          "mae": 4.4603515625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 12,
+          "exact": 5118,
+          "mae": 0.00234375,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 602,
+          "absolute_sum": 53664,
+          "exact": 3516,
+          "mae": 10.48125,
+          "pixels": 5120
+        }
+      },
+      "start": 7298
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 85,
+          "absolute_sum": 4268,
+          "exact": 4836,
+          "mae": 0.83359375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 148,
+          "absolute_sum": 10650,
+          "exact": 4655,
+          "mae": 2.080078125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 33,
+          "absolute_sum": 1365,
+          "exact": 4959,
+          "mae": 0.2666015625,
+          "pixels": 5120
+        }
+      },
+      "start": 7338
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 313,
+          "absolute_sum": 20367,
+          "exact": 4286,
+          "mae": 3.9779296875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 346,
+          "absolute_sum": 24950,
+          "exact": 4298,
+          "mae": 4.873046875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 1,
+          "absolute_sum": 41,
+          "exact": 5118,
+          "mae": 0.0080078125,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 302,
+          "absolute_sum": 20515,
+          "exact": 4377,
+          "mae": 4.0068359375,
+          "pixels": 5120
+        }
+      },
+      "start": 7378
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 25,
+          "absolute_sum": 1822,
+          "exact": 4824,
+          "mae": 0.355859375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 37,
+          "absolute_sum": 2714,
+          "exact": 4724,
+          "mae": 0.530078125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 37,
+          "absolute_sum": 2372,
+          "exact": 4825,
+          "mae": 0.46328125,
+          "pixels": 5120
+        }
+      },
+      "start": 7418
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 121,
+          "absolute_sum": 8137,
+          "exact": 4440,
+          "mae": 1.5892578125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 101,
+          "absolute_sum": 6173,
+          "exact": 4557,
+          "mae": 1.2056640625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 2,
+          "exact": 5119,
+          "mae": 0.000390625,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 102,
+          "absolute_sum": 7140,
+          "exact": 4459,
+          "mae": 1.39453125,
+          "pixels": 5120
+        }
+      },
+      "start": 7462
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 45,
+          "absolute_sum": 3285,
+          "exact": 4951,
+          "mae": 0.6416015625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 65,
+          "absolute_sum": 5232,
+          "exact": 4917,
+          "mae": 1.021875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 1,
+          "absolute_sum": 36,
+          "exact": 5119,
+          "mae": 0.00703125,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 83,
+          "absolute_sum": 7970,
+          "exact": 4866,
+          "mae": 1.556640625,
+          "pixels": 5120
+        }
+      },
+      "start": 7502
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 139,
+          "absolute_sum": 8136,
+          "exact": 4605,
+          "mae": 1.5890625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 375,
+          "absolute_sum": 22904,
+          "exact": 3958,
+          "mae": 4.4734375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 167,
+          "absolute_sum": 9929,
+          "exact": 4590,
+          "mae": 1.9392578125,
+          "pixels": 5120
+        }
+      },
+      "start": 7546
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 188,
+          "absolute_sum": 13083,
+          "exact": 4458,
+          "mae": 2.5552734375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 143,
+          "absolute_sum": 9324,
+          "exact": 4610,
+          "mae": 1.82109375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 1,
+          "exact": 5119,
+          "mae": 0.0001953125,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 261,
+          "absolute_sum": 22919,
+          "exact": 4405,
+          "mae": 4.4763671875,
+          "pixels": 5120
+        }
+      },
+      "start": 7586
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 316,
+          "absolute_sum": 19786,
+          "exact": 4258,
+          "mae": 3.864453125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 773,
+          "absolute_sum": 79685,
+          "exact": 3581,
+          "mae": 15.5634765625,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 1,
+          "absolute_sum": 40,
+          "exact": 5118,
+          "mae": 0.0078125,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 335,
+          "absolute_sum": 22477,
+          "exact": 4147,
+          "mae": 4.3900390625,
+          "pixels": 5120
+        }
+      },
+      "start": 7626
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 177,
+          "absolute_sum": 9539,
+          "exact": 4188,
+          "mae": 1.8630859375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 329,
+          "absolute_sum": 18713,
+          "exact": 3625,
+          "mae": 3.6548828125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 12,
+          "exact": 5118,
+          "mae": 0.00234375,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 187,
+          "absolute_sum": 10490,
+          "exact": 4262,
+          "mae": 2.048828125,
+          "pixels": 5120
+        }
+      },
+      "start": 7666
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 222,
+          "absolute_sum": 13129,
+          "exact": 4391,
+          "mae": 2.5642578125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 137,
+          "absolute_sum": 8046,
+          "exact": 4695,
+          "mae": 1.571484375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 189,
+          "absolute_sum": 10920,
+          "exact": 4488,
+          "mae": 2.1328125,
+          "pixels": 5120
+        }
+      },
+      "start": 7710
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 342,
+          "absolute_sum": 19372,
+          "exact": 3924,
+          "mae": 3.78359375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 364,
+          "absolute_sum": 22014,
+          "exact": 3898,
+          "mae": 4.299609375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 1,
+          "absolute_sum": 36,
+          "exact": 5116,
+          "mae": 0.00703125,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 307,
+          "absolute_sum": 17827,
+          "exact": 3994,
+          "mae": 3.4818359375,
+          "pixels": 5120
+        }
+      },
+      "start": 7750
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 88,
+          "absolute_sum": 4462,
+          "exact": 4832,
+          "mae": 0.871484375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 80,
+          "absolute_sum": 4137,
+          "exact": 4881,
+          "mae": 0.8080078125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 87,
+          "absolute_sum": 4706,
+          "exact": 4816,
+          "mae": 0.919140625,
+          "pixels": 5120
+        }
+      },
+      "start": 7794
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 0,
+          "absolute_sum": 31,
+          "exact": 5089,
+          "mae": 0.0060546875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 0,
+          "absolute_sum": 12,
+          "exact": 5108,
+          "mae": 0.00234375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 27,
+          "exact": 5093,
+          "mae": 0.0052734375,
+          "pixels": 5120
+        }
+      },
+      "start": 7834
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 31,
+          "absolute_sum": 2257,
+          "exact": 4840,
+          "mae": 0.4408203125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 49,
+          "absolute_sum": 3036,
+          "exact": 4742,
+          "mae": 0.59296875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 34,
+          "absolute_sum": 2239,
+          "exact": 4795,
+          "mae": 0.4373046875,
+          "pixels": 5120
+        }
+      },
+      "start": 7874
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 7,
+          "absolute_sum": 615,
+          "exact": 4972,
+          "mae": 0.1201171875,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 8,
+          "absolute_sum": 515,
+          "exact": 4970,
+          "mae": 0.1005859375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 9,
+          "absolute_sum": 765,
+          "exact": 4948,
+          "mae": 0.1494140625,
+          "pixels": 5120
+        }
+      },
+      "start": 7914
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 219,
+          "absolute_sum": 15148,
+          "exact": 4265,
+          "mae": 2.95859375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 472,
+          "absolute_sum": 37403,
+          "exact": 3718,
+          "mae": 7.3052734375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 343,
+          "absolute_sum": 28988,
+          "exact": 4197,
+          "mae": 5.66171875,
+          "pixels": 5120
+        }
+      },
+      "start": 7958
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 2,
+          "absolute_sum": 222,
+          "exact": 5073,
+          "mae": 0.043359375,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 4,
+          "absolute_sum": 318,
+          "exact": 5058,
+          "mae": 0.062109375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 5,
+          "absolute_sum": 365,
+          "exact": 5090,
+          "mae": 0.0712890625,
+          "pixels": 5120
+        }
+      },
+      "start": 7998
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 31,
+          "absolute_sum": 2866,
+          "exact": 4804,
+          "mae": 0.559765625,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 42,
+          "absolute_sum": 4079,
+          "exact": 4802,
+          "mae": 0.7966796875,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 36,
+          "absolute_sum": 3656,
+          "exact": 4783,
+          "mae": 0.7140625,
+          "pixels": 5120
+        }
+      },
+      "start": 8042
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 62,
+          "absolute_sum": 4625,
+          "exact": 4949,
+          "mae": 0.9033203125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 41,
+          "absolute_sum": 2558,
+          "exact": 4968,
+          "mae": 0.499609375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 25,
+          "absolute_sum": 1791,
+          "exact": 4959,
+          "mae": 0.3498046875,
+          "pixels": 5120
+        }
+      },
+      "start": 8082
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 1,
+          "absolute_sum": 209,
+          "exact": 5007,
+          "mae": 0.0408203125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 159,
+          "absolute_sum": 22785,
+          "exact": 4733,
+          "mae": 4.4501953125,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        }
+      },
+      "start": 8122
+    },
+    {
+      "metrics": {
+        "bridge": {
+          "above_16": 4,
+          "absolute_sum": 346,
+          "exact": 4984,
+          "mae": 0.067578125,
+          "pixels": 5120
+        },
+        "linear": {
+          "above_16": 3,
+          "absolute_sum": 332,
+          "exact": 4955,
+          "mae": 0.06484375,
+          "pixels": 5120
+        },
+        "original": {
+          "above_16": 0,
+          "absolute_sum": 0,
+          "exact": 5120,
+          "mae": 0.0,
+          "pixels": 5120
+        },
+        "villa_pr3120": {
+          "above_16": 0,
+          "absolute_sum": 72,
+          "exact": 5052,
+          "mae": 0.0140625,
+          "pixels": 5120
+        }
+      },
+      "start": 8162
+    }
+  ],
+  "core_cols": 40,
+  "first_row": 5888,
+  "inputs": {
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/.zarray": "09fc3a4944cc0146cdd26ad717268a9df186467cb2702f7e6e30b081d54c0abe",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/15/13": "e49190f948fb4d35d0c239b3d1cbb45e864b75c83268911caf15552160bb2eea",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/15/14": "70ddde58b569ce474dca1b8fa80d4feaf92a1aedd03d6ed85b28c3a01e3dcd09",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/16/14": "224c45773ea1f87865920de659713659a5650d364e2b3b6da065aacd873c6340",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/16/15": "8f9b1e22fbe23e9468cfcf30a65c4e3f35f86bbc3ad34ff187f665f9433c060c",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/17/15": "741b5979ea66d8e153acbada8e8da8e86249c8966ef319d96d8fe93253ce4584",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/17/16": "47c3a13f2c4943ec8d2214a68b7863bce0a6607b9d9e513c393e2739e588609c",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/17/17": "2151304539d0f1c867ca8105ffb69ca0a7446a022270f49f3e19b9711e4f62b9",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/17/19": "f69216f896215e65e7734c83d531a04c0dcd8e970060f380b5a3d04aead55f66",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/18/16": "27621636c0171e2c7b8e6c88330128440b1155161425ae0ae906512a3711240e",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/18/17": "936cbf0853324c689db2114cdc48fd02190d09cd687859597d1e3a0745c78161",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/18/18": "f6bddfe69bf57411e18c1fef4af305cd7a0ebedd70e2539796a20a95dbd6efd1",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/46/18/19": "b894e3756fa74eaa8de8e0dd361d921c03d9abe6b3c807abdeeb234f9ae0118f",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/13/13": "4a91bb6c239f7ba800e7012580055b14a816d7bea9a15bb5d4daf1bd1de9fc8d",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/13/14": "712c9223a741c9347701e805f5ee8f887980c6e5491bffefa870d90818f11a43",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/14/13": "627e5469803f476da3999e2f0e7ddd7da7952be647853e292924cdd6e3863263",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/15/13": "08e6f114f772d6997be8bcc502a7563b2936c7cc71008867cb6accd24f04fcbe",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/15/14": "868e608b3ef8f39a79d180f8b83dab4fadcbd971065c3f17e487863c01e4f388",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/16/13": "79d2892e5da8d82cbf0462ca4510d33f92311ed3f3a50a56bfbc5e6701a1fd0d",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/16/14": "df8c320001ed62c0259e5356e234537f670e10f17298a46cd5b9d1c2e718dfbb",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/16/15": "0198c44141666399103c5bcc95305a94b98ce4a7262d785b218a24edc9636a55",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/16/20": "e02c956e906b588263ca79bfb11193df9d91cb1a0cda2b7b81058939be211a8e",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/16/21": "445538e76b2a86633684fe2dd32051d391624133d72b9ffefea4370f1c646eaa",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/17/14": "85e2b0015fe176bf9f273848341e7498df67daa4caeb1027b52bbba50a05aa5d",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/17/15": "972d582344b7dda29110d2430d7d461d41da238eaae3d41d5cc59069a1a55fc0",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/17/16": "114d7b1c2366dc6e8281b11d3cc6e2adaa485753df2a832efc070da447ad0a53",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/17/19": "d33516c7ce0cc676a157315d9adff95b40101c6ea35c5dfd70167d01393bec2f",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/17/20": "bc45bc915bd137b7dea955c2b227307c4e36a4b9e8c432c4601d82cb21295068",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/17/21": "2e3f6aa49b23818ed748b89737518b482be7f66edeeb68e19ddc9c4b921ebc11",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/18/18": "3898367352af27e17123289cd537c32b00ae8d87e09f7c60eee53b94fd5d5ca8",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/18/19": "a554c72e3269f0897411a5b5588524bc6814865ec5d6103b4f4614168cd5e579",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/47/18/20": "d8bbcf5cb6ab040b6c75adbdec5d2b12d3fea15600aaaf8aa673dae885c815f8",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/12/14": "68d957bf1a4cb8b8eea2b9ae3abe72b222e584c400d15e1b022d219a59cb700d",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/12/15": "dbec4de1fd02f8fbf3f216e54b23948e6bd9f3dbe422ef5847a4c4e002c17462",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/12/16": "94372c1d45df0a8d6b26217727354c1a9ce15d54f88ecb9b2a66464a6db0ed5f",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/13/13": "834e8e619d9143024032ed08182c88a43f647bc40a3019ea66772b90b7292d47",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/13/14": "fb58da93a9745532e1e2781364d09485feb2511050f113070d309970df347f28",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/13/15": "3334fabc9ae1a92d06820660d619076fee223dc9b11f4bf60c05a12070a09981",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/13/16": "8166746094c664d9b1d0dad1f9bdfc92c460775d95dc0d3021e1645b143009a4",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/13/17": "b70a964fd9cbfb93231d7142e8d815158c65861c1166434c9416ec0096b05d94",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/13/18": "6c3995396aac1d18865b8716378886d49a72875c8c58ace74554c837fb2d1df1",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/14/13": "9a80c962b6ac116c4dfd95567795f490a2d72c8a8e5c00ad1916fb4fb458ab1f",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/14/18": "01f5ab0509237285054b35b67e3d2cd96fa8371dd09cd0ee70edde970b8320c0",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/14/19": "cc6169271fc5c0abfc086d994b5d5c074c19b6a6f32759460ada05f914db4d54",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/14/20": "5a927bd541be6e539c85e72b2e88a9cf5b44c1866c222ff99d2d10ab9dfeb8ef",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/15/19": "c4e6d86176f5775792dd45bce4d9550f5294a08e28a1ca001328699225fd46b1",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/15/20": "2e594cf040e0b323a8c44fee38ad35e3b1f043e399758970cf56725a0e704575",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/16/20": "58b32ab89ba3dee877c89707f04ad6c70931e7c8d35458a73562114c0c2171a1",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/16/21": "f546b4d8b9f521f35bae3a71f5960e0e45e8ae1d3803f21ccd4a539b36d20e88",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/17/20": "813adc100a5cb349fddf02f4ae3a146c46e1ad38637a2bd1e790ec7b871ed76a",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/48/17/21": "14d255b52051e24a46abbfe6378cc6ffab0401ccc80de8158ceeac88ad7db87d",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/49/12/15": "d252b304b738440807853c259f02b72a4905913059eb356a3ee5120cc13ac61d",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/49/12/16": "b24a13c0900a2e3ded1abbfc00746c6f39d1c1f03b3e1db8a817eb27228f501d",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/49/13/16": "76a3b8d02f7ce9da62d0b199bbe6a2f37e8d1c9dce7cbb1aa7494dbc879ef367",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/49/13/17": "99fae8c379044c397124fcf84399c9b8dd03ce2240f09a823be7622aea8d5e6c",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/49/13/18": "70d6a0a3956c628ad3657cd519ba7ebaa90fdf051eda4537f6bfa161678c9e1f",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/49/14/18": "5e1e1fef199163b6af929ef908e8dc1cdbd1c63ddc661b186db0e8a87e163f7d",
+    "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/2/49/14/19": "2e9d8d8c5d09f1ab2273015cfe92ed73e01dce05d9adf8d6fdc1dd0319190412",
+    "PHercParis4/segments/20260623143441-w038-045/ink-detection/PHercParis4-20260623143441-2.4um-0.22m-78keV-volume-20260411134726-ink3d-20260428123845-v3-78k-fullsup-L2-3d-ink-max.zarr/0/c/46/0": "8067f40c28e5fbdeac01e2adb23310c002337eed622b74b3318c092fd960e9bd",
+    "PHercParis4/segments/20260623143441-w038-045/ink-detection/PHercParis4-20260623143441-2.4um-0.22m-78keV-volume-20260411134726-ink3d-20260428123845-v3-78k-fullsup-L2-3d-ink-max.zarr/0/zarr.json": "a7e8662c9b046308fc5612fb1a21282bc70cb00fe7468a470749e1017392191d"
+  },
+  "matched": {
+    "bridge": {
+      "above_16": 7810,
+      "absolute_sum": 526278,
+      "exact": 397460,
+      "exact_fraction": 0.9241536458333334,
+      "mae": 1.2236746651785715,
+      "pixels": 430080
+    },
+    "linear": {
+      "above_16": 9692,
+      "absolute_sum": 720011,
+      "exact": 391513,
+      "exact_fraction": 0.9103259858630952,
+      "mae": 1.6741327194940476,
+      "pixels": 430080
+    },
+    "original": {
+      "above_16": 10,
+      "absolute_sum": 650,
+      "exact": 430038,
+      "exact_fraction": 0.99990234375,
+      "mae": 0.0015113467261904762,
+      "pixels": 430080
+    },
+    "villa_pr3120": {
+      "above_16": 7399,
+      "absolute_sum": 530842,
+      "exact": 399594,
+      "exact_fraction": 0.9291155133928571,
+      "mae": 1.234286644345238,
+      "pixels": 430080
+    }
+  },
+  "matched_count": 84,
+  "model": "20260411134726-ink3d-20260428123845-v3-78k-fullsup",
+  "pr_commit": "beae556abbed2cfef86d4954eeef830610ce3239",
+  "projection_commit": "133390980db2879479f259e8ca47b35d73d6302b",
+  "real": [
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 4670
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 4754
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 4834
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 4918
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5002
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5082
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5166
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5250
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5330
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5414
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5498
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5578
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5662
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5746
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5826
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5910
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 5994
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6074
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6158
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6242
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6322
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6406
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6490
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6570
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6654
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6738
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6818
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6902
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 6986
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7070
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7150
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7234
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7318
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7398
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7482
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7566
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7646
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7730
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7814
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7894
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 7978
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 8062
+    },
+    {
+      "after_nonzero": 5120,
+      "before_nonzero": 0,
+      "pixels": 5120,
+      "start": 8142
+    }
+  ],
+  "rows": 128,
+  "shard": 46,
+  "shift": [
+    -20,
+    20
+  ],
+  "skipped": []
+}

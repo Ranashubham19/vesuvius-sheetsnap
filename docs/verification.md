@@ -6,10 +6,14 @@ The sub-grid spacing is in voxels of the selected level-0 scan. Published surfac
 
 * The package tests include degenerate distance and straightness residuals, directional derivatives, held-out coordinate independence, a sparse plane crossing, malformed masks, a two-page mask round trip and source-isolated chunk reads.
 * The audit regenerates the README results region and the issue text in memory, compares them character-for-character with the files and verifies the seven PNG checksums. It checks the local issue text. It does not fetch or modify GitHub comments.
-* The live audit runs three CLI workflows. Its switch fixture adds 9 voxels along the estimated normals of a 4 × 4 island. The test measures reconstruction error and changes outside the synthetic island. Dilation can move additional known cells.
+* The live audit runs three CLI workflows. Its switch fixture adds 9 voxels along the estimated normals of a 4 × 4 island. The test measures reconstruction error and changes outside the synthetic island. A missing diagonal anchor blocks the first proposal. A second injection one column to the left has valid support. Even there, the optional proposal changes 36 known vertices outside the injection. Default review preserves coordinates.
 * The replay checker uses relative tolerance 1e-5 or absolute tolerance 1e-4 on floats. For the Dist+Straight rendered CT 10th percentile the absolute tolerance is 0.0005 intensity units. On Ubuntu, Experiment 4 yielded 35.701424 versus the recorded 35.700947. This allowance applies only to that rendered statistic. It checks the convergence flag but permits finite differences in iteration count, termination code and optimality. The snapshot identifies the source meshes by SHA-256. CT and m7 come from the versioned paths in [inputs.json](inputs.json).
 * Native integration checks use Villa commit 54e1f07ad8097953035351f4b1db834ee1d59c99. They cover the metadata parser, point collections and inpaint routine. TIFF pixels are tested with Python fixtures. The full Villa application and interactive mask editor have not been tested.
 * The Linux whole-grid run uses a 2-core quota and an 8 GiB memory limit. The process peak comes from getrusage. Reported wall time includes both detectors and output verification. Host speed and cache state affect timing.
+
+## Additional evaluations
+
+The [comparison instructions](evaluation/README.md) cover the pinned Villa PR, the score projection and the labeled SwitchBench diagnostic. The package tests check their saved totals. Reproducing the measurements requires the external code and data listed there.
 
 ## Checking the June export
 

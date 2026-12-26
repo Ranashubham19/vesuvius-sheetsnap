@@ -1,0 +1,205 @@
+{
+  "kit_commit": "db465df24eaba9372f106f81aaba27579e13307c",
+  "valid_vertices": 1804696,
+  "raw": {
+    "corpus_sha256": "e244a9074017924ff8ceb5a156bad9044f0e902de4f0352570da46caf8036b5a",
+    "geometry_sha256": "e6115ded16ad4c1e87d863014b2bc086009640bb8c74b79b5a10151aabaedffa",
+    "alarms_sha256": "1db50b83dfe74a974ce8e34c311bccdc884d5eb23a3b7eeefe035dd1191ad4c8",
+    "flags": 283754,
+    "patches": 237,
+    "settings": {
+      "match_mm": 1.0,
+      "per_patch_cap": 3,
+      "bootstrap": 2000,
+      "seed": 20260925,
+      "fa_dedup_mm": 0.5,
+      "settings_source": {
+        "match_mm": "corpus file",
+        "per_patch_cap": "corpus file",
+        "bootstrap": "corpus file",
+        "seed": "corpus file",
+        "fa_dedup_mm": "corpus file"
+      }
+    },
+    "recall": {
+      "hits": 183,
+      "events": 213,
+      "recall": 0.8591549295774648,
+      "wilson95": [
+        0.8060569135401928,
+        0.8995277141970494
+      ],
+      "bootstrap95": [
+        0.8082145914872798,
+        0.9069767441860465
+      ],
+      "bootstrap_patches": 175
+    },
+    "false_alarms": {
+      "count": 13678,
+      "negative_mm": 16414.00981220263,
+      "per_100mm": 83.33125273162318,
+      "bootstrap95": [
+        64.8119408856641,
+        108.17119147762715
+      ],
+      "bootstrap_patches": 237
+    },
+    "strata": {
+      "abrupt": {
+        "hits": 87,
+        "events": 89,
+        "recall": 0.9775280898876404,
+        "wilson95": [
+          0.9775280898876404,
+          0.921723653251775,
+          0.9938156012978714
+        ]
+      },
+      "gradual": {
+        "hits": 94,
+        "events": 122,
+        "recall": 0.7704918032786885,
+        "wilson95": [
+          0.7704918032786885,
+          0.6883006215525808,
+          0.8361688229254941
+        ]
+      }
+    }
+  },
+  "priority": {
+    "corpus_sha256": "e244a9074017924ff8ceb5a156bad9044f0e902de4f0352570da46caf8036b5a",
+    "geometry_sha256": "e6115ded16ad4c1e87d863014b2bc086009640bb8c74b79b5a10151aabaedffa",
+    "alarms_sha256": "abdf40fe422eceba2655752d0a0d18fcbbd1bcdbbb9d0b3d904de7ce813080a4",
+    "flags": 2198,
+    "patches": 237,
+    "settings": {
+      "match_mm": 1.0,
+      "per_patch_cap": 3,
+      "bootstrap": 2000,
+      "seed": 20260925,
+      "fa_dedup_mm": 0.5,
+      "settings_source": {
+        "match_mm": "corpus file",
+        "per_patch_cap": "corpus file",
+        "bootstrap": "corpus file",
+        "seed": "corpus file",
+        "fa_dedup_mm": "corpus file"
+      }
+    },
+    "recall": {
+      "hits": 38,
+      "events": 213,
+      "recall": 0.1784037558685446,
+      "wilson95": [
+        0.13282599792141822,
+        0.23537600207856754
+      ],
+      "bootstrap95": [
+        0.12385321100917432,
+        0.23396487487616824
+      ],
+      "bootstrap_patches": 175
+    },
+    "false_alarms": {
+      "count": 191,
+      "negative_mm": 16414.00981220263,
+      "per_100mm": 1.1636400988258537,
+      "bootstrap95": [
+        0.505589859309045,
+        2.081033642912249
+      ],
+      "bootstrap_patches": 237
+    },
+    "strata": {
+      "abrupt": {
+        "hits": 31,
+        "events": 89,
+        "recall": 0.34831460674157305,
+        "wilson95": [
+          0.34831460674157305,
+          0.25747482821846146,
+          0.4517068203363568
+        ]
+      },
+      "gradual": {
+        "hits": 6,
+        "events": 122,
+        "recall": 0.04918032786885246,
+        "wilson95": [
+          0.04918032786885246,
+          0.02273217015009757,
+          0.10315208905311074
+        ]
+      }
+    }
+  },
+  "random_same_count": {
+    "corpus_sha256": "e244a9074017924ff8ceb5a156bad9044f0e902de4f0352570da46caf8036b5a",
+    "geometry_sha256": "e6115ded16ad4c1e87d863014b2bc086009640bb8c74b79b5a10151aabaedffa",
+    "alarms_sha256": "ef469a75039afa16fccf7e0932684091a6e5b5a1a768a11fa0645e465e52aed7",
+    "flags": 2198,
+    "patches": 237,
+    "settings": {
+      "match_mm": 1.0,
+      "per_patch_cap": 3,
+      "bootstrap": 2000,
+      "seed": 20260925,
+      "fa_dedup_mm": 0.5,
+      "settings_source": {
+        "match_mm": "corpus file",
+        "per_patch_cap": "corpus file",
+        "bootstrap": "corpus file",
+        "seed": "corpus file",
+        "fa_dedup_mm": "corpus file"
+      }
+    },
+    "recall": {
+      "hits": 27,
+      "events": 213,
+      "recall": 0.1267605633802817,
+      "wilson95": [
+        0.08859890499381946,
+        0.1781464818674779
+      ],
+      "bootstrap95": [
+        0.08332373271889401,
+        0.17514909189482225
+      ],
+      "bootstrap_patches": 175
+    },
+    "false_alarms": {
+      "count": 328,
+      "negative_mm": 16414.00981220263,
+      "per_100mm": 1.9982929445805238,
+      "bootstrap95": [
+        0.8914199027853021,
+        3.5920122065082682
+      ],
+      "bootstrap_patches": 237
+    },
+    "strata": {
+      "abrupt": {
+        "hits": 20,
+        "events": 89,
+        "recall": 0.2247191011235955,
+        "wilson95": [
+          0.2247191011235955,
+          0.15044495557388762,
+          0.32177359180337495
+        ]
+      },
+      "gradual": {
+        "hits": 6,
+        "events": 122,
+        "recall": 0.04918032786885246,
+        "wilson95": [
+          0.04918032786885246,
+          0.02273217015009757,
+          0.10315208905311074
+        ]
+      }
+    }
+  }
+}

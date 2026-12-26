@@ -1,5 +1,5 @@
 include constraints-py312.txt
-recursive-include docs *.md *.json *.png
+recursive-include docs *.md *.json *.png *.csv
 prune docs/outputs
 recursive-include scripts *.py *.sh
 recursive-include tests *.py *.cpp

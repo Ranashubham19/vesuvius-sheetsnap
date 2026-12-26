@@ -9,10 +9,9 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import spsolve
-from scipy.spatial import cKDTree
 
 from .ct_profile import SheetProfileConfig, compute_normals, compute_sheet_response, extract_ct_profiles
-from .intersections import veto_crossings
+from .intersections import neighbor_distances, veto_crossings
 from .omezarr import OmeZarrVolume
 from .tifxyz_io import TifxyzMesh
 
@@ -371,30 +370,15 @@ def compute_neighbor_winding_barrier(
     if not neighbor_meshes or not np.any(normal_valid):
         return barrier
 
-    # Gather neighbor winding points restricted to an expanded bounding box of the target mesh
-    bbox = mesh.compute_bbox()
-    margin = float(np.max(np.abs(offsets))) + min_separation_vx + 20.0
-    lo = np.array(bbox[0], dtype=np.float64) - margin
-    hi = np.array(bbox[1], dtype=np.float64) + margin
-
-    nbr_pts_list = []
-    for nm in neighbor_meshes:
-        if not np.any(nm.valid):
-            continue
-        p = nm.xyz[nm.valid].astype(np.float64)
-        in_box = np.all((p >= lo) & (p <= hi), axis=-1)
-        if np.any(in_box):
-            nbr_pts_list.append(p[in_box])
-    if not nbr_pts_list:
-        return barrier
-
-    tree = cKDTree(np.concatenate(nbr_pts_list, axis=0))
     pts = mesh.xyz[normal_valid].astype(np.float64)
     nv = normals[normal_valid]
-    cand = pts[:, None, :] + offsets[None, :, None] * nv[:, None, :]  # (N, L, 3)
-
-    dists, _ = tree.query(cand.reshape(-1, 3), k=1, workers=1)
-    dists = dists.reshape(pts.shape[0], L)
+    # Bound the query tree even on large tiles with many offset labels.
+    dists = np.empty((len(pts), L))
+    step = max(1, 262144 // max(1, L))
+    for start in range(0, len(pts), step):
+        sl = slice(start, start + step)
+        cand = pts[sl, None, :] + offsets[None, :, None] * nv[sl, None, :]
+        dists[sl] = neighbor_distances(cand, neighbor_meshes, min_separation_vx).reshape(len(pts[sl]), L)
     violation = np.maximum(0.0, min_separation_vx - dists) / max(min_separation_vx, 1e-6)
     barrier[normal_valid] = (barrier_weight * (violation ** 2)).astype(np.float32)
     return barrier

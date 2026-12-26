@@ -152,29 +152,46 @@ def main() -> int:
             assert np.array_equal(inpainted.xyz[sub.valid], sub.xyz[sub.valid])
             ref = sub.copy()
             n_sub, _ = compute_normals(sub, smooth_sigma=1.5)
-            sub.x[6:10, 6:10] += (9.0 * n_sub[6:10, 6:10, 0]).astype(np.float32)
-            sub.y[6:10, 6:10] += (9.0 * n_sub[6:10, 6:10, 1]).astype(np.float32)
-            sub.z[6:10, 6:10] += (9.0 * n_sub[6:10, 6:10, 2]).astype(np.float32)
-            sw_in = tdir / "sw_in.tifxyz"
-            write_tifxyz(sub, sw_in)
-            assert cli_main([
-                "fix-switches", "--mesh", str(sw_in), "--volume", vol_url, "--tile-size", "16", "--overlap", "6",
-                "--cache-dir", str(shared_cache),
-                "--jump-threshold", "4.0", "--out", str(tdir / "sw_out.tifxyz"),
-                "--vc3d-points", str(tdir / "sw.vc3d.json"),
-            ]) == 0
-            validate_vc3d_points_schema(tdir / "sw.vc3d.json")
-            fixed = read_tifxyz(tdir / "sw_out.tifxyz")
-            assert np.array_equal(fixed.valid, ref.valid)
-            inj = np.zeros(sub.shape, dtype=bool)
-            inj[6:10, 6:10] = True
-            changed = np.any(fixed.xyz != sub.xyz, axis=-1)
-            errors = np.linalg.norm(fixed.xyz[inj] - ref.xyz[inj], axis=-1)
-            collateral = int((changed & ~inj & ref.valid).sum())
-            print("Injected patch RMSE (vx)", float(np.sqrt(np.mean(errors**2))),
-                  "additional vertices changed", collateral)
-            assert changed[inj].all() and np.max(errors) < 9.
-            assert collateral <= 48
+            # The original injection has a missing diagonal anchor at [11, 11].
+            # Keep that case and shift one column left for a fully supported proposal.
+            for col in (6, 5):
+                sub = ref.copy()
+                inj = np.zeros(sub.shape, dtype=bool)
+                inj[6:10, col:col+4] = True
+                for i, axis in enumerate((sub.x, sub.y, sub.z)):
+                    axis[inj] += (9.0 * n_sub[inj, i]).astype(np.float32)
+                sw_in = write_tifxyz(sub, tdir / f"sw_in_{col}.tifxyz")
+                review = tdir / f"sw_review_{col}.tifxyz"
+                assert cli_main(["fix-switches", "--mesh", str(sw_in), "--out", str(review)]) == 0
+                assert np.array_equal(read_tifxyz(review).xyz, sub.xyz)
+                assert not np.load(review / "switch_changed.npy").any()
+                flags = np.load(review / "switch_suspects.npy")
+                assert flags[inj].any()
+                output = tdir / f"sw_out_{col}.tifxyz"
+                markers = tdir / f"sw_{col}.vc3d.json"
+                assert cli_main([
+                    "fix-switches", "--propose-repair", "--mesh", str(sw_in), "--volume", vol_url,
+                    "--tile-size", "16", "--overlap", "6", "--cache-dir", str(shared_cache),
+                    "--jump-threshold", "4.0", "--out", str(output), "--vc3d-points", str(markers),
+                ]) == 0
+                validate_vc3d_points_schema(markers)
+                fixed = read_tifxyz(output)
+                assert np.array_equal(fixed.valid, ref.valid)
+                changed = np.any(fixed.xyz != sub.xyz, axis=-1)
+                assert np.array_equal(changed, np.load(output / "switch_changed.npy"))
+                assert np.array_equal(flags, np.load(output / "switch_suspects.npy"))
+                report = json.loads((output / "switch_review.json").read_text())
+                if col == 6:
+                    assert report["skipped_components"] == 1 and not changed.any()
+                    print("Original injection next to invalid anchor: skipped, retained flags", flags.sum())
+                    continue
+                errors = np.linalg.norm(fixed.xyz[inj] - ref.xyz[inj], axis=-1)
+                collateral = int((changed & ~inj & ref.valid).sum())
+                print("Supported injection one column left, RMSE (vx)", float(np.sqrt(np.mean(errors**2))),
+                      "additional vertices changed", collateral)
+                assert report["proposed_components"] == 1
+                assert changed[inj].all() and np.max(errors) < 9.
+                assert collateral <= 48
         print("OK: All 3 CLI subcommands verified end-to-end against live AWS S3 OME-Zarr streams!")
     else:
         print("\n=== [6/6] Skipped live S3 streaming test (pass --live-s3 to run) ===")

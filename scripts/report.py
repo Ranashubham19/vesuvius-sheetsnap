@@ -27,7 +27,7 @@ def metrics(info, columns):
                                       for name, m in info["methods"].items()])
 
 
-def paris(info, whole):
+def paris(info, whole, version):
     source = json.loads((DOC/"source_comparison.json").read_text())
     bridge, chord, spacing = source["bridge"], source["chord"], source["spacing"]
     per_stripe = source["per_stripe"]
@@ -42,6 +42,13 @@ def paris(info, whole):
                             sum(r[method]["n"] * r[method]["rms"]**2 for r in per_stripe)/n)
     wins = sum(r["bridge"]["rms"] < r["chord"]["rms"] for r in per_stripe)
     assert source["crop_bridge"]["n"] == source["crop_ct"]["n"] == info["filled"]
+    comparison = json.loads((DOC/"evaluation/stripes.json").read_text())
+    matched = comparison["matched"]
+    both = matched["stats"]
+    declined = matched["bridge_on_abstentions"]
+    assert matched["common_vertices"] + declined["n"] == bridge["n"]
+    ink = json.loads((DOC/"evaluation/ink.json").read_text())
+    paired = ink["matched"]
     controls = info["controls"]
     assert len(controls) == 24 and all(row["n"] == 192 for row in controls)
     assert whole["shape"] == info["shape"] and info["stripe_cells"] == whole["filled"]
@@ -52,15 +59,19 @@ def paris(info, whole):
     brighter = sum(r["ct_brightness"] > r["bridge_brightness"] for r in controls)
     scores = metrics(info, {"Mean CT": "ct_mean", "Median CT": "ct_median", "P10 CT": "ct_p10",
                             "ROI jumps >5 vx (%)": "jump_pct"})
-    return f"""On the {info['shape'][0]:,} × {info['shape'][1]:,} PHercParis4 grid I found **{len(info['starts'])} recurring eight-column stripes** with {info['stripe_cells']:,} flanked cells. The broader radius-12 detector also selects {whole['additional_general_targets']:,} other cells.
+    return f"""[apoorvdarshan](https://github.com/ScrollPrize/villa/issues/2923#issuecomment-7584911042) reported the problem and a linear workaround. On the {info['shape'][0]:,} × {info['shape'][1]:,} PHercParis4 grid I reproduced [Tommy1er's count](https://github.com/ScrollPrize/villa/issues/2923#issuecomment-7593458983) of **{len(info['starts'])} recurring eight-column stripes** with {info['stripe_cells']:,} flanked cells. The broader radius-12 detector also selects {whole['additional_general_targets']:,} other cells.
 
 **Geometry only.** Reading the mesh, running both detectors, bridging only the recurring stripes, writing and checking the result took {whole['total_s']:.2f} s on one Linux run with two CPU cores. Peak process RSS was {whole['peak_rss_kib_linux']/2**20:.2f} GiB. All {whole['known']:,} known XYZ triples remained bit-identical. This run did not load CT.
 
-**Comparison with the June source mesh.** After fitting, I sampled the public flattened intermediate using the UV mapping described by [ate0339-rgb](https://github.com/ate0339-rgb/vesuvius-seamcheck/tree/133390980db2879479f259e8ca47b35d73d6302b/addendum). The map agrees with known vertices to {source['known']['rms']:.5f} voxels RMS. This measures consistency with the same export family. It cannot independently identify the physical sheet.
+**Comparison with the June source mesh.** [ate0339-rgb demonstrated a source-based repair](https://github.com/ScrollPrize/villa/issues/2923#issuecomment-7706878231) preserving the June UV grid. Prefer a verified parent mapping when available. This benchmark tests a fallback using only the exported mesh. After fitting, I sampled the public flattened intermediate using the UV mapping described by [ate0339-rgb](https://github.com/ate0339-rgb/vesuvius-seamcheck/tree/133390980db2879479f259e8ca47b35d73d6302b/addendum). The map agrees with known vertices to {source['known']['rms']:.5f} voxels RMS. This measures consistency with the same export family. It cannot independently identify the physical sheet.
 
 Across {bridge['n']:,} missing vertices, XYZ RMSE to that source was **{bridge['rms']:.3f} voxels for the bridge vs {chord['rms']:.3f} for linear interpolation** between the same anchors. The bridge had lower RMSE at {wins}/{len(per_stripe)} stripe positions. Its 95th percentile error was {bridge['p95']:.3f} voxels and its worst error was {bridge['maximum']:.3f} at row {source['worst_bridge_rc'][0]}, column {source['worst_bridge_rc'][1]}. No recurring eight-column gaps remained under the same detector. Of {spacing['complete']:,} runs with complete flanks, {spacing['outside_10pct']:,} had mean step length more than 10% from the local median.
 
-**Local CT.** I evaluated the real gap at columns [6406, 6414) in rows [1176, 1200) and columns [6398, 6422). The {info['filled']} missing cells span about {info['approximate_gap_vx']:.1f} voxels by eight nominal steps. Median flank-to-flank distance was {info['flank_distance_vx']:.1f} voxels. CT refinement moved the thin-plate estimate by {info['ct_shift_mean_vx']:.3f} voxels on average and at most {info['ct_shift_max_vx']:.3f} voxels. On these {info['filled']} cells the cropped bridge had XYZ RMSE {source['crop_bridge']['rms']:.3f} voxels against the same source. **CT increased it to {source['crop_ct']['rms']:.3f}**. Cropping changes the boundary conditions. Physical sheet position inside the gap is unknown.
+**Direct comparison with [Villa PR #3120](https://github.com/ScrollPrize/villa/pull/3120).** I ran its default array repair at `{matched['commit'][:10]}`. On the {matched['common_vertices']:,} recurring vertices both filled, XYZ RMSE to the same source was {both['SheetSnap']['rms']:.3f} voxels for SheetSnap and {both['villa_pr3120']['rms']:.3f} for the PR. The PR left {declined['n']:,} vertices unfilled. SheetSnap's RMSE there was **{declined['rms']:.3f} voxels**. Review those runs first. The [review list and replay instructions]({REPO}/blob/v{version}/docs/evaluation/README.md) include both outcomes.
+
+**Ink prediction replay.** In {ink['matched_count']} nearby masked windows with full support from both methods, mean absolute error against the published 0–255 scores was {paired['bridge']['mae']:.3f} for the bridge, {paired['villa_pr3120']['mae']:.3f} for the PR and {paired['linear']['mae']:.3f} for a line. The PR reproduced more pixels exactly ({paired['villa_pr3120']['exact_fraction']:.2%} vs {paired['bridge']['exact_fraction']:.2%}). This checks projection of existing predictions. It does not establish new readings or validate ink inside the real gaps.
+
+**Local CT.** I evaluated the real gap at columns [6406, 6414) in rows [1176, 1200) and columns [6398, 6422). The {info['filled']} missing cells occupy eight columns per row. There are nine intervals between the two valid flanks. Their median 3D separation was {info['flank_distance_vx']:.1f} voxels. CT refinement moved the thin-plate estimate by {info['ct_shift_mean_vx']:.3f} voxels on average and at most {info['ct_shift_max_vx']:.3f} voxels. On these {info['filled']} cells the cropped bridge had XYZ RMSE {source['crop_bridge']['rms']:.3f} voxels against the same source. **CT increased it to {source['crop_ct']['rms']:.3f}**. Cropping changes the boundary conditions. Physical sheet position inside the gap is unknown.
 
 {scores}
 
@@ -100,7 +111,7 @@ def render(data):
                                   "m7 >0.5 (%)": "m7_over_half_pct", "ROI jumps >3 vx (%)": "jump_pct"}))
     sections.append(f"![Inspect the enclosed hole]({six['figure']})")
     sections.append("### 7 · PHercParis4 and Villa issue #2923")
-    summary = paris(seven, whole)
+    summary = paris(seven, whole, data["version"])
     sections += [summary, f"![PHercParis4 stripe and XY section at z={seven['z_slice']}]({seven['figure']})"]
     tag = "v" + data["version"]
     url = REPO + "/blob/" + tag
@@ -109,6 +120,8 @@ def render(data):
 My earlier comment overstated the evidence. The geometric bridge penalizes curvature without imposing exact endpoint tangents. I also described a local solve with a whole-grid command. The command below reproduces the local settings. A single CT section or a low jump rate cannot establish winding identity.
 
 {summary}
+
+In v0.5.0, `fix-switches` defaults to review with unchanged coordinates. Earlier versions could smooth a jump while leaving vertices on the wrong winding.
 
 Dist+Straight uses SciPy and allows border stripes. I compiled Villa's upstream inpaint implementation separately and verified that it skips this border stripe.
 

@@ -1,4 +1,4 @@
-"""CT-guided biharmonic hole/stripe inpainting and automatic sheet-switch detection & un-jumping."""
+"""CT-guided biharmonic hole/stripe inpainting and experimental sheet-switch review."""
 
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ from scipy.ndimage import (
     maximum as ndi_maximum,
 )
 from scipy.sparse.linalg import splu
-from scipy.spatial import cKDTree
 
 from .ct_profile import compute_normals
 from .omezarr import OmeZarrVolume
+from .intersections import neighbor_distances
 from .solver import SnapConfig, snap_surface_global
 from .tifxyz_io import TifxyzMesh
 
@@ -59,6 +59,8 @@ class RepairResult:
     bridge_mesh: TifxyzMesh
     runtime_sec: float
     stats: Dict[str, float]
+    # Original detector output, distinct from the proposed edit region.
+    suspect_mask: Optional[np.ndarray] = None
 
 
 def recurring_stripes(valid: np.ndarray, width: int = 8, min_support: float = 0.1):
@@ -527,7 +529,7 @@ def detect_sheet_switch_suspects(
       1. Out-of-plane normal-step residual: |(p_neighbor - p) . n| exceeding `normal_step_threshold_vx`
          (a smooth papyrus sheet moves tangentially, whereas a sheet switch exhibits an abrupt jump
          along the surface normal!), and
-      2. Adjacent-winding collision: vertices within `min_neighbor_dist_vx` of an adjacent winding mesh
+      2. Adjacent-winding collision: vertices within `min_neighbor_dist_vx` of neighbor vertices or faces
          (directly targeting Issue #3060 / #3076).
     """
     h, w = mesh.shape
@@ -570,81 +572,80 @@ def detect_sheet_switch_suspects(
 
     # 2. Adjacent-winding collision check (e.g. w045/w046 overlap in Issue #3060)
     if neighbor_meshes and np.any(mesh.valid):
-        bbox = mesh.compute_bbox()
-        margin = min_neighbor_dist_vx + 10.0
-        lo = np.array(bbox[0], dtype=np.float64) - margin
-        hi = np.array(bbox[1], dtype=np.float64) + margin
-        nbr_pts = []
-        for nm in neighbor_meshes:
-            p = nm.xyz[nm.valid].astype(np.float64)
-            in_b = np.all((p >= lo) & (p <= hi), axis=-1)
-            if np.any(in_b):
-                nbr_pts.append(p[in_b])
-        if nbr_pts:
-            tree = cKDTree(np.concatenate(nbr_pts, axis=0))
-            d, _ = tree.query(pts[mesh.valid], k=1)
-            coll = np.zeros((h, w), dtype=bool)
-            coll[mesh.valid] = d < min_neighbor_dist_vx
-            suspects |= coll
+        d = neighbor_distances(pts[mesh.valid], neighbor_meshes, min_neighbor_dist_vx)
+        suspects[mesh.valid] |= d < min_neighbor_dist_vx
 
     return suspects & mesh.valid
 
 
 def detect_and_fix_sheet_switches(
     mesh: TifxyzMesh,
-    volume: OmeZarrVolume,
+    volume: Optional[OmeZarrVolume] = None,
     config: Optional[RepairConfig] = None,
     neighbor_meshes: Optional[Sequence[TifxyzMesh]] = None,
     surface_pred_volume: Optional[OmeZarrVolume] = None,
     tile_config: Optional[object] = None,
+    *,
+    propose_repair: bool = False,
 ) -> RepairResult:
-    """Detect sheet-switch / collision patches, excise them and propose replacements by bridging and CT refinement."""
+    """Flag possible switches without changing geometry by default.
+
+    Set propose_repair=True for experimental edits to small interior patches.
+    A smooth transition can still connect distinct windings. Never use the
+    absence of new flags to validate a proposed correction.
+    """
+    started = time.perf_counter()
     cfg = config or RepairConfig()
+    if propose_repair and cfg.use_ct_snap and volume is None:
+        raise ValueError("CT repair proposals require a volume")
     suspects = detect_sheet_switch_suspects(
         mesh,
         normal_step_threshold_vx=cfg.normal_step_jump_threshold_vx,
         neighbor_meshes=neighbor_meshes,
         min_neighbor_dist_vx=cfg.min_neighbor_winding_dist_vx,
     )
-    if not np.any(suspects):
+
+    # Group nearby flags before reporting counts or making any proposal.
+    excised = binary_dilation(suspects, iterations=1) & mesh.valid
+    comp, count = cc_label(excised)
+
+    def unchanged() -> RepairResult:
         return RepairResult(
             mesh=mesh.copy(),
-            repaired_mask=suspects,
+            repaired_mask=np.zeros_like(suspects),
             bridge_mesh=mesh.copy(),
-            runtime_sec=0.0,
-            stats={"repaired_cells": 0, "suspect_components": 0},
+            runtime_sec=time.perf_counter() - started,
+            stats={"repaired_cells": 0, "suspect_cells": int(suspects.sum()),
+                   "suspect_components": int(count), "proposed_components": 0,
+                   "skipped_components": int(count)},
+            suspect_mask=suspects,
         )
 
-    # Dilate by 1 cell to excise transition shoulders cleanly, filling bounded switched islands
-    excised = binary_dilation(suspects, iterations=1) & mesh.valid
-    comp, _ = cc_label(excised)
+    if not propose_repair or not np.any(suspects):
+        return unchanged()
+
     slices = find_objects(comp)
     clean_excise = np.zeros_like(excised)
     kept = 0
     for cid, sl in enumerate(slices, start=1):
         if sl is None:
             continue
-        r0 = max(0, sl[0].start - 1)
-        r1 = min(mesh.shape[0], sl[0].stop + 1)
-        c0 = max(0, sl[1].start - 1)
-        c1 = min(mesh.shape[1], sl[1].stop + 1)
-        cmask = comp[r0:r1, c0:c1] == cid
-        # Fill enclosed switched interiors (when a jumped patch forms a closed jump-edge ring without --neighbor)
-        filled = binary_fill_holes(cmask)
-        # Only adopt interior fill if every newly filled cell is valid (doesn't swallow an invalid hole)
-        candidate = filled if np.all(mesh.valid[r0:r1, c0:c1][filled & (~cmask)]) else cmask
+        # Never smooth a transition that continues beyond the observed grid.
+        # Require a complete one-cell ring of valid anchors around the patch.
+        if any(axis.start == 0 or axis.stop == size for axis, size in zip(sl, mesh.shape)):
+            continue
+        r0, r1 = sl[0].start - 1, sl[0].stop + 1
+        c0, c1 = sl[1].start - 1, sl[1].stop + 1
+        candidate = binary_fill_holes(comp[r0:r1, c0:c1] == cid)
+        ring = binary_dilation(candidate, structure=np.ones((3, 3), dtype=bool))
+        if not np.all(mesh.valid[r0:r1, c0:c1][ring]):
+            continue
         if int(np.sum(candidate)) <= cfg.max_switch_patch_cells:
             clean_excise[r0:r1, c0:c1] |= candidate
             kept += 1
 
     if not np.any(clean_excise):
-        return RepairResult(
-            mesh=mesh.copy(),
-            repaired_mask=clean_excise,
-            bridge_mesh=mesh.copy(),
-            runtime_sec=0.0,
-            stats={"repaired_cells": 0, "suspect_components": kept},
-        )
+        return unchanged()
 
     masked_mesh = mesh.copy()
     masked_mesh.valid = mesh.valid & (~clean_excise)
@@ -671,5 +672,8 @@ def detect_and_fix_sheet_switches(
             surface_pred_volume=surface_pred_volume,
             snap_whole_mesh=False,
         )
-    res.stats["suspect_components"] = kept
+    res.suspect_mask = suspects
+    res.stats.update(suspect_cells=int(suspects.sum()), suspect_components=int(count),
+                     proposed_components=kept, skipped_components=int(count) - kept)
+    res.runtime_sec = time.perf_counter() - started
     return res
