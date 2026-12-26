@@ -13,7 +13,7 @@ from run_all_benchmarks import CACHE, OUT
 def verify_io(build, surface, markers):
     out = build / "roundtrip.json"
     subprocess.run([build/"io", surface/"meta.json", markers, out], check=True)
-    original, restored = (json.loads(p.read_text())["collections"]["1"] for p in (markers, out))
+    original, restored = (json.loads(p.read_text(encoding='utf-8'))["collections"]["1"] for p in (markers, out))
     for key in ("uuid", "name", "tags", "metadata"):
         assert original[key] == restored[key]
     assert original["points"].keys() == restored["points"].keys()
@@ -56,7 +56,7 @@ def main():
     mesh.valid[:, 4:6] = False
     compare(args.build, mesh, border=True)
     if args.real:
-        latest = OUT / (OUT/"latest.txt").read_text()
+        latest = OUT / (OUT/"latest.txt").read_text(encoding='utf-8')
         for n in [6, 7]:
             verify_io(args.build, latest/f"exp{n}.tifxyz", latest/f"exp{n}.vc3d.json")
         compare(args.build, read_tifxyz(CACHE/"meshes/w025").crop(123, 147, 61, 85))

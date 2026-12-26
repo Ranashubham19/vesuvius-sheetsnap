@@ -74,7 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     # 1. snap
-    s_snap = sub.add_parser("snap", help="Globally snap a tifxyz surface (single-tile or tiled whole-scroll) to the continuous papyrus sheet.")
+    s_snap = sub.add_parser("snap", help="Refine a tifxyz surface along its normals using an approximate grid solver.")
     _add_common_args(s_snap)
     s_snap.add_argument("--radius", type=float, default=8.0, help="Normal search radius in voxels (default: 8.0).")
     s_snap.add_argument("--step", type=float, default=0.5, help="Normal sampling step in voxels (default: 0.5).")
@@ -89,7 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     s_inp.add_argument("--geometry-only", action="store_true", help="Bridge only. No volume or CT sampling.")
     s_inp.add_argument("--sheet-thickness-um", type=float, default=55.0)
     s_inp.add_argument("--radius", type=float, default=8.0, help="CT snapping normal search radius in voxels.")
-    s_inp.add_argument("--snap-whole", action="store_true", help="Also globally snap the entire mesh after bridging.")
+    s_inp.add_argument("--snap-whole", action="store_true", help="Also refine known vertices after bridging.")
     s_inp.add_argument("--compare-fig", type=str, default=None)
 
     # 3. fix-switches

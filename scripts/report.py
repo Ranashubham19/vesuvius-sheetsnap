@@ -28,7 +28,7 @@ def metrics(info, columns):
 
 
 def paris(info, whole, version):
-    source = json.loads((DOC/"source_comparison.json").read_text())
+    source = json.loads((DOC/"source_comparison.json").read_text(encoding='utf-8'))
     bridge, chord, spacing = source["bridge"], source["chord"], source["spacing"]
     per_stripe = source["per_stripe"]
     assert source["known"]["n"] == whole["known"]
@@ -42,12 +42,12 @@ def paris(info, whole, version):
                             sum(r[method]["n"] * r[method]["rms"]**2 for r in per_stripe)/n)
     wins = sum(r["bridge"]["rms"] < r["chord"]["rms"] for r in per_stripe)
     assert source["crop_bridge"]["n"] == source["crop_ct"]["n"] == info["filled"]
-    comparison = json.loads((DOC/"evaluation/stripes.json").read_text())
+    comparison = json.loads((DOC/"evaluation/stripes.json").read_text(encoding='utf-8'))
     matched = comparison["matched"]
     both = matched["stats"]
     declined = matched["bridge_on_abstentions"]
     assert matched["common_vertices"] + declined["n"] == bridge["n"]
-    ink = json.loads((DOC/"evaluation/ink.json").read_text())
+    ink = json.loads((DOC/"evaluation/ink.json").read_text(encoding='utf-8'))
     paired = ink["matched"]
     controls = info["controls"]
     assert len(controls) == 24 and all(row["n"] == 192 for row in controls)
@@ -81,7 +81,7 @@ Across {bridge['n']:,} missing vertices, XYZ RMSE to that source was **{bridge['
 def render(data):
     rows = data["experiments"]
     one, two, three, four, five, six, seven = rows
-    whole = json.loads((DOC/"whole_geometry.json").read_text())
+    whole = json.loads((DOC/"whole_geometry.json").read_text(encoding='utf-8'))
     sections = []
     for i, (name, info) in enumerate(zip(["PHerc0139 w025", "PHerc1447 w058", "PHerc1667 w012"],
                                          [one, two, three]), 1):
@@ -131,10 +131,10 @@ Dist+Straight uses SciPy and allows border stripes. I compiled Villa's upstream 
 pip install git+{REPO}.git@{tag}
 python - <<'PYTHON'
 from sheetsnap import fetch_s3_tifxyz
-fetch_s3_tifxyz("{json.loads((DOC/'inputs.json').read_text())['meshes']['paris4']}", "paris4")
+fetch_s3_tifxyz("{json.loads((DOC/'inputs.json').read_text(encoding='utf-8'))['meshes']['paris4']}", "paris4")
 PYTHON
 sheetsnap inpaint --mesh paris4 --crop 1176,1200,6398,6422 \\
-  --volume {json.loads((DOC/'inputs.json').read_text())['bucket']}/{json.loads((DOC/'inputs.json').read_text())['volumes']['paris4']} \\
+  --volume {json.loads((DOC/'inputs.json').read_text(encoding='utf-8'))['bucket']}/{json.loads((DOC/'inputs.json').read_text(encoding='utf-8'))['volumes']['paris4']} \\
   --stripe-width 8 --max-hole-radius 8 --radius 16 --sheet-thickness-um 60 \\
   --out repaired.tifxyz --vc3d-points stripe.vc3d.json
 ```
@@ -147,13 +147,13 @@ AI coding tools assisted with implementation and verification. Data come from Ve
 
 
 def sync(write=False):
-    data = json.loads((DOC/"benchmark_results.json").read_text())
+    data = json.loads((DOC/"benchmark_results.json").read_text(encoding='utf-8'))
     tables, issue = render(data)
     readme = ROOT/"README.md"
-    before, existing = readme.read_text().split(START)
+    before, existing = readme.read_text(encoding='utf-8').split(START)
     _, after = existing.split(END)
     pngs = {row["figure"] for row in data["experiments"]}
-    assert len(pngs) == 7 and pngs == {str(p.relative_to(ROOT)) for p in (DOC/"figures").glob("*.png")}
+    assert len(pngs) == 7 and pngs == {p.relative_to(ROOT).as_posix() for p in (DOC/"figures").glob("*.png")}
     manifest = {}
     for rel in sorted(pngs):
         with Image.open(ROOT/rel) as img:
@@ -164,8 +164,8 @@ def sync(write=False):
                        (DOC/"issue-2923.md", issue),
                        (DOC/"figures.sha256.json", json.dumps(manifest, indent=2)+"\n")]:
         if write:
-            path.write_text(text)
-        elif path.read_text() != text:
+            path.write_text(text, encoding="utf-8")
+        elif path.read_text(encoding='utf-8') != text:
             raise ValueError(f"Report drift in {path}. Inspect results before regenerating.")
 
 

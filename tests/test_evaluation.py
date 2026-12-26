@@ -18,9 +18,9 @@ apply = runpy.run_path(str(DATA.parents[1] / "scripts" / "june_review.py"))["app
 
 
 def test_stripe_overlap_and_deferred_runs():
-    d = json.loads((DATA / "stripes.json").read_text())
+    d = json.loads((DATA / "stripes.json").read_text(encoding='utf-8'))
     match = d["matched"]
-    with (DATA / "deferred.csv").open() as f:
+    with (DATA / "deferred.csv").open(encoding="utf-8") as f:
         rows = [tuple(map(int, row)) for row in list(csv.reader(f))[1:]]
     assert len(set(rows)) == len(rows) == 190
     series = match["per_stripe"]
@@ -43,7 +43,7 @@ def test_stripe_overlap_and_deferred_runs():
 
 
 def test_ink_totals_and_matched_windows():
-    ink = json.loads((DATA / "ink.json").read_text())
+    ink = json.loads((DATA / "ink.json").read_text(encoding='utf-8'))
     assert len(ink["real"]) == 43
     assert all(
         r["before_nonzero"] == 0 and r["after_nonzero"] == r["pixels"] == 5120 for r in ink["real"]
@@ -66,7 +66,7 @@ def test_ink_totals_and_matched_windows():
 
 
 def test_switchbench_support():
-    sb = json.loads((DATA / "switchbench.json").read_text())
+    sb = json.loads((DATA / "switchbench.json").read_text(encoding='utf-8'))
     assert sb["priority"]["flags"] == sb["random_same_count"]["flags"] < sb["raw"]["flags"]
     for mode in ("raw", "priority", "random_same_count"):
         record = sb[mode]

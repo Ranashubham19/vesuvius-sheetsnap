@@ -437,7 +437,7 @@ def inpaint_holes_ct_guided(
             repaired_mask=target_mask,
             bridge_mesh=mesh.copy(),
             runtime_sec=time.perf_counter() - t0,
-            stats={"repaired_cells": 0, "ct_snapped": 0},
+            stats={"repaired_cells": 0, "ct_snapped": 0, "vetoed_moves": 0},
         )
 
     bridge = biharmonic_3d_bridge(
@@ -454,7 +454,7 @@ def inpaint_holes_ct_guided(
             repaired_mask=target_mask,
             bridge_mesh=bridge,
             runtime_sec=dt,
-            stats={"repaired_cells": int(np.sum(target_mask)), "ct_snapped": 0, "runtime_sec": dt},
+            stats={"repaired_cells": int(np.sum(target_mask)), "ct_snapped": 0, "vetoed_moves": 0, "runtime_sec": dt},
         )
 
     if snap_whole_mesh:
@@ -466,7 +466,9 @@ def inpaint_holes_ct_guided(
             surface_pred_volume=surface_pred_volume,
         )
         out_mesh = snap_res.mesh
+        vetoed_moves = snap_res.stats["vetoed_moves"]
     else:
+        vetoed_moves = 0
         # Restrict CT snapping to tight per-cluster ROIs around filled holes while anchoring valid boundary rings
         pad = max(2, cfg.anchor_ring_cells + 2)
         ring = binary_dilation(target_mask, iterations=pad) & bridge.valid
@@ -494,6 +496,7 @@ def inpaint_holes_ct_guided(
                 fixed_offsets=np.zeros(sub_bridge.shape, dtype=np.float64),
                 surface_pred_volume=surface_pred_volume,
             )
+            vetoed_moves += int(np.count_nonzero(snap_res.vetoed_mask & cluster_fill))
             out_mesh.x[r0:r1, c0:c1] = np.where(cluster_fill, snap_res.mesh.x, out_mesh.x[r0:r1, c0:c1])
             out_mesh.y[r0:r1, c0:c1] = np.where(cluster_fill, snap_res.mesh.y, out_mesh.y[r0:r1, c0:c1])
             out_mesh.z[r0:r1, c0:c1] = np.where(cluster_fill, snap_res.mesh.z, out_mesh.z[r0:r1, c0:c1])
@@ -510,6 +513,7 @@ def inpaint_holes_ct_guided(
         stats={
             "repaired_cells": int(np.sum(target_mask)),
             "ct_snapped": 1,
+            "vetoed_moves": vetoed_moves,
             "mean_ct_correction_over_bridge_vx": float(np.mean(bridge_shift)),
             "max_ct_correction_over_bridge_vx": float(np.max(bridge_shift)),
             "runtime_sec": dt,
