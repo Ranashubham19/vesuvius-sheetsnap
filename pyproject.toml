@@ -33,3 +33,6 @@ Issues = "https://github.com/Ranashubham19/vesuvius-sheetsnap/issues"
 
 [tool.setuptools.packages.find]
 include = ["sheetsnap*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
