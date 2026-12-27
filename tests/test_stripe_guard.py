@@ -121,3 +121,43 @@ def test_review_csv_rejects_duplicate_and_negative_rows(monkeypatch, tmp_path):
         path.write_text(header + bad, encoding="utf-8")
         with pytest.raises(ValueError, match="Invalid or duplicate"):
             review_mask(path, target, [3])
+
+
+def test_cli_detects_fold_where_eight_column_gaps_shift(tmp_path, capsys):
+    # The intact surface is a sheared plane with positive row spacing everywhere.
+    r, c = np.indices((12, 18), dtype=np.float32)
+    mesh = TifxyzMesh(30 + 20*c, 100 + 4*r - 12*(c >= 5).astype(np.float32),
+                      np.full_like(r, 100), np.ones_like(r, dtype=bool))
+    mesh.valid[:6, 5:13] = False
+    mesh.valid[6:, 6:14] = False
+    for axis in (mesh.x, mesh.y, mesh.z):
+        axis[~mesh.valid] = -1
+
+    src = write_tifxyz(mesh, tmp_path / "src")
+    out = tmp_path / "out"
+    assert main(["inpaint", "--mesh", str(src), "--out", str(out),
+                 "--geometry-only", "--stripe-width", "8", "--guard-stripes"]) == 0
+    summary = json.loads(capsys.readouterr().out)
+    saved = read_tifxyz(out)
+    with (out / "stripe_review.csv").open(encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+
+    # Both sides of the offset seam contain a proposed vertex on a folded quad.
+    assert {(row["uv_row"], row["start_column"]) for row in rows
+            if "fold" in row["reasons"].split("|")} == {("5", "5"), ("6", "6")}
+    assert summary["deferred_cells"] == 16 and summary["repaired_cells"] == 80
+    assert not saved.valid[5, 5:13].any() and not saved.valid[6, 6:14].any()
+    np.testing.assert_array_equal(saved.xyz[mesh.valid], mesh.xyz[mesh.valid])
+
+
+def test_fold_check_uses_only_the_four_vertices_of_each_quad():
+    src, candidate = plane()
+    # A missing vertex on the neighboring row cannot hide a different complete quad.
+    candidate.valid[5, 5] = False
+    candidate.y[4, 7] = candidate.y[5, 7]
+    _, records = check(src, candidate)
+    assert any(row == 4 and "fold" in reasons for row, _, _, reasons in records)
+    # Once the degenerate edge itself is missing it contributes no complete quad.
+    candidate.valid[5, 7] = False
+    _, records = check(src, candidate)
+    assert not any(row == 4 and "fold" in reasons for row, _, _, reasons in records)

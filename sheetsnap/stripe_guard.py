@@ -29,15 +29,18 @@ def _row_checks(xyz, width):
     return bad_span, bad_step, bad_turn
 
 
-def _folded_rows(points, complete):
-    """Flag both rows of a complete quad with degenerate or opposing triangle normals."""
+def _folded_rows(points, valid):
+    """Flag both rows for each complete quad with degenerate or opposing normals."""
     out = np.zeros(len(points), dtype=bool)
-    eligible = np.flatnonzero(complete[:-1] & complete[1:])
-    a, b = points[eligible, :-1], points[eligible, 1:]
-    d, c = points[eligible + 1, :-1], points[eligible + 1, 1:]
+    # Check each quad in the fitted mesh. The neighboring row may have a
+    # different gap start or a missing vertex elsewhere in the strip.
+    vertical = valid[:-1] & valid[1:]
+    r, col = np.nonzero(vertical[:, :-1] & vertical[:, 1:])
+    a, b = points[r, col], points[r, col + 1]
+    d, c = points[r + 1, col], points[r + 1, col + 1]
     # Same upper-left to lower-right split as the surface writer.
     n1, n2 = np.cross(b - a, c - a), np.cross(c - a, d - a)
-    failed = eligible[(_dot(n1, n2) <= 0).any(axis=1)]
+    failed = r[_dot(n1, n2) <= 0]
     out[failed] = out[failed + 1] = True
     return out
 
@@ -84,8 +87,7 @@ def screen_stripes(original, candidate, targets, starts, width):
             span[supported], step[supported], turn[supported] = _row_checks(
                 points[supported], width
             )
-            adjacent = supported | original.valid[:, start - 1 : end + 1].all(axis=1)
-            fold = _folded_rows(points[:, 2:-2], adjacent)
+            fold = _folded_rows(points[:, 2:-2], candidate.valid[:, start - 1 : end + 1])
         checks = {"support": ~supported, "span": span, "step": step, "turn": turn, "fold": fold}
         failed = rows[(~supported | span | step | turn | fold)[rows]]
         rejected[failed, start:end] = True
