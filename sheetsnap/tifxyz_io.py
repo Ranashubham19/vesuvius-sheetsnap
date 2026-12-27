@@ -273,7 +273,21 @@ def write_tifxyz(mesh: TifxyzMesh, output_dir: Path | str, write_mask: bool = Fa
         raise FileExistsError(f"Choose an empty output directory to preserve existing files in {out}")
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=".sheetsnap-") as tmp:
         _write_surface(mesh, Path(tmp), write_mask)
-        os.replace(tmp, out)
+        try:
+            os.replace(tmp, out)
+        except OSError as error:
+            # Windows cannot replace an existing directory, even if empty.
+            # Only retry for an empty directory. rmdir refuses concurrent files.
+            if getattr(error, "winerror", None) not in (5, 183):
+                raise
+            if out.is_symlink() or not out.is_dir() or any(out.iterdir()):
+                raise
+            out.rmdir()
+            try:
+                os.rename(tmp, out)
+            except OSError:
+                out.mkdir(exist_ok=True)
+                raise
     return out
 
 
@@ -407,11 +421,11 @@ def fetch_s3_tifxyz(
 
     origin = f"{bucket_url.rstrip('/')}/{prefix}"
     stamp = dest / ".source"
-    if stamp.exists() and stamp.read_text() != origin:
+    if stamp.exists() and stamp.read_text(encoding='utf-8') != origin:
         raise ValueError("Mesh cache belongs to a different source. Use a separate directory.")
     if not stamp.exists() and any(dest.iterdir()):
         raise FileExistsError("Cannot verify existing mesh cache. Choose an empty directory.")
-    stamp.write_text(origin)
+    stamp.write_text(origin, encoding="utf-8")
 
     def publish(file, data):
         with tempfile.NamedTemporaryFile(dir=dest, delete=False) as tmp:

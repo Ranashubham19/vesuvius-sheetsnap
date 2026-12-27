@@ -60,6 +60,8 @@ class SnapResult:
     normals: np.ndarray             # (H, W, 3) unit surface normals used
     runtime_sec: float
     stats: Dict[str, float]
+    # Unique source vertices blocked in any tile or at final blending.
+    vetoed_mask: Optional[np.ndarray] = None
 
 
 def _min_conv_quad_1d_batch(cost: np.ndarray, lam: float, max_step_idx: int, jump_penalty: float) -> np.ndarray:
@@ -534,6 +536,7 @@ def snap_surface_global(
         setattr(out_mesh, axis, np.where(mesh.valid, coords, -1.).astype(np.float32))
     blocked = veto_crossings(mesh, out_mesh, neighbor_meshes)
     smooth_offsets[blocked] = 0
+    discrete_offsets[blocked] = 0
     out_mesh.name = f"{mesh.name}_sheetsnap"
     out_mesh.update_metadata()
 
@@ -560,4 +563,5 @@ def snap_surface_global(
         normals=normals,
         runtime_sec=dt,
         stats=stats,
+        vetoed_mask=blocked,
     )

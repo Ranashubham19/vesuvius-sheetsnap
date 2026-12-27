@@ -79,7 +79,7 @@ def main() -> int:
     for row in bench["experiments"]:
         if "filled" in row:
             assert row["changed_known"] == 0 and all(d["converged"] for d in row["dist_straight"])
-    assert (ROOT / "LICENSE").read_text().startswith("MIT License")
+    assert (ROOT / "LICENSE").read_text(encoding='utf-8').startswith("MIT License")
     links = re.findall(r"\]\((?!https?://)([^)#]+)", readme)
     for lnk in links:
         p = ROOT / lnk
@@ -107,14 +107,14 @@ def main() -> int:
                 {"data_cache", "chunk_cache", ".venv", "outputs", "__pycache__", ".pytest_cache"}), rel
             assert fp.suffix not in {".raw", ".pyc", ".tif", ".npy", ".env"}, rel
             if fp.suffix != ".png":
-                assert not re.search(r"(?:/home/|/Users/|/workspace/)[A-Za-z0-9]|@gmail[.]com", fp.read_text()), rel
+                assert not re.search(r"(?:/home/|/Users/|/workspace/)[A-Za-z0-9]|@gmail[.]com", fp.read_text(encoding='utf-8')), rel
         print(f"Checked {len(tracked)} paths for caches, oversized files and local paths")
     else:
         print("Git file inventory skipped outside a checkout")
 
     if args.live_s3:
         print("\n=== [6/6] Running live AWS Open Data S3 CLI end-to-end test (snap, inpaint, fix-switches) ===")
-        sources = json.loads((ROOT/"docs/inputs.json").read_text())
+        sources = json.loads((ROOT/"docs/inputs.json").read_text(encoding='utf-8'))
         vol_url = sources["bucket"] + "/" + sources["volumes"]["w025"]
         m7_url = sources["bucket"] + "/" + sources["volumes"]["m7"]
         with tempfile.TemporaryDirectory() as td:
@@ -180,7 +180,7 @@ def main() -> int:
                 changed = np.any(fixed.xyz != sub.xyz, axis=-1)
                 assert np.array_equal(changed, np.load(output / "switch_changed.npy"))
                 assert np.array_equal(flags, np.load(output / "switch_suspects.npy"))
-                report = json.loads((output / "switch_review.json").read_text())
+                report = json.loads((output / "switch_review.json").read_text(encoding='utf-8'))
                 if col == 6:
                     assert report["skipped_components"] == 1 and not changed.any()
                     print("Original injection next to invalid anchor: skipped, retained flags", flags.sum())

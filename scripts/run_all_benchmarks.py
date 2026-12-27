@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs"
 CACHE = Path(os.environ.get("SHEETSNAP_CACHE", ROOT / "data_cache"))
 OUT = DOC / "outputs"
-INPUTS = json.loads((DOC / "inputs.json").read_text())
+INPUTS = json.loads((DOC / "inputs.json").read_text(encoding='utf-8'))
 FIGURES = [
     "pherc0139_9um_w025_snap", "pherc1447_8um_w058_snap", "pherc1667_2um_w012_snap",
     "pherc0139_9um_stripe_inpaint", "pherc0139_hybrid_m7_fusion",
@@ -77,7 +77,7 @@ def figure(number, title, subtitle, methods, vol, factor, z=None):
     image, bounds, z, contours = extract_xy_cross_section(methods, vol, z_slice=z, upsample=6)
     path = DOC / "figures" / f"exp{number}_{FIGURES[number-1]}.png"
     save_snapping_comparison_figure(title, renders, image, bounds, z, contours, path, subtitle=subtitle)
-    return dict(figure=str(path.relative_to(ROOT)), z_slice=z, render_factor=factor,
+    return dict(figure=path.relative_to(ROOT).as_posix(), z_slice=z, render_factor=factor,
                 texture={k: compute_fiber_metrics(*v) for k, v in renders.items()})
 
 
@@ -282,14 +282,14 @@ def run():
     results = dict(version=__version__, experiments=rows)
     files = [p for key in INPUTS["meshes"] for p in (CACHE / "meshes" / key).glob("*")
              if p.suffix in (".json", ".tif")]
-    results["mesh_sha256"] = {str(p.relative_to(CACHE)): hashlib.sha256(p.read_bytes()).hexdigest()
+    results["mesh_sha256"] = {p.relative_to(CACHE).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                               for p in sorted(files)}
     timings = {"elapsed_s": time.perf_counter()-t0}
     for name, v in zip(["w025", "m7", "w058", "w012", "paris4"], [vol, pred, vol2, vol3, vol7]):
         timings[name] = dict(reads=v.source_reads, bytes=v.bytes_read, disk_hits=v.disk_hits)
     for path, obj in [(OUT/"timings.json", timings), (DOC/"benchmark_results.json", results)]:
-        path.write_text(json.dumps(obj, indent=2, allow_nan=False) + "\n")
-    (OUT.parent/"latest.txt").write_text(OUT.name)
+        path.write_text(json.dumps(obj, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    (OUT.parent/"latest.txt").write_text(OUT.name, encoding="utf-8")
     print(timings, flush=True)
 
 

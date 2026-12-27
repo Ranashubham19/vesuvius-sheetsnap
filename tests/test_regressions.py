@@ -42,6 +42,11 @@ def test_half_cell_neighbor_transverse_crossing():
     tiled = snap_surface_tiled(source, Ridge(), cfg, tile_config=TileConfig(5, 2, False),
                                neighbor_meshes=[neighbor])
     assert np.array_equal(tiled.mesh.xyz, source.xyz)
+    assert tiled.stats["vetoed_moves"] == 64  # overlapping tiles counted once
+    assert tiled.stats["post_blend_vetoes"] == 0
+    for check in (result, tiled):
+        assert check.vetoed_mask.all()
+        assert not check.discrete_offsets_vx.any() and not check.offsets_vx.any()
 
 
 def test_exact_anchors_and_tile_spacing():
@@ -100,7 +105,7 @@ def test_irregular_area_origin_mask_roundtrip(tmp_path):
 @pytest.mark.parametrize("scale", [None, [0., 1.], [1., float("inf")], [True, 1.], ["2", 1.]])
 def test_scale_validation(tmp_path, scale):
     src = write_tifxyz(plane(), tmp_path/"mesh")
-    (src/"meta.json").write_text(json.dumps({"scale": scale}))
+    (src/"meta.json").write_text(json.dumps({"scale": scale}), encoding="utf-8")
     with pytest.raises(ValueError, match="scale"):
         read_tifxyz(src)
 
@@ -110,7 +115,7 @@ def store(root, values):
     arr.mkdir(parents=True)
     meta = dict(zarr_format=2, shape=values.shape, chunks=[2]*3, order="C", dtype="|u1",
                 filters=None, compressor=None, fill_value=0)
-    (arr/".zarray").write_text(json.dumps(meta))
+    (arr/".zarray").write_text(json.dumps(meta), encoding="utf-8")
     for k in np.ndindex(*(n//2 for n in values.shape)):
         cut = tuple(slice(i*2, i*2+2) for i in k)
         (arr/".".join(map(str, k))).write_bytes(values[cut].tobytes())
@@ -161,11 +166,11 @@ def test_big_endian_v3_and_rejected_codecs(tmp_path, encoding, key):
                 chunk_grid=dict(name="regular", configuration=dict(chunk_shape=[2]*3)),
                 chunk_key_encoding=dict(name=encoding, configuration=dict(separator=".")),
                 codecs=[dict(name="bytes", configuration=dict(endian="big"))])
-    (root/"zarr.json").write_text(json.dumps(meta))
+    (root/"zarr.json").write_text(json.dumps(meta), encoding="utf-8")
     (root/key).write_bytes(np.full(8, 513, ">u2").tobytes())
     assert OmeZarrVolume(tmp_path).get_chunk(0, 0, 0).mean() == 513
     meta["codecs"].insert(0, dict(name="transpose"))
-    (root/"zarr.json").write_text(json.dumps(meta))
+    (root/"zarr.json").write_text(json.dumps(meta), encoding="utf-8")
     with pytest.raises(ValueError):
         OmeZarrVolume(tmp_path)
 
@@ -232,7 +237,7 @@ def test_empty_output_commit_and_bad_metadata(tmp_path):
     write_tifxyz(src, dest, write_mask=True)
     empty = read_tifxyz(dest)
     assert empty.meta["area"] == 0 and empty.meta["bbox"] == [[0., 0., 0.]]*2
-    (dest/"meta.json").write_text("[]")
+    (dest/"meta.json").write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="metadata object"):
         read_tifxyz(dest)
 
@@ -267,3 +272,79 @@ def test_lzw_multipage_mask_preserves_hidden_points(tmp_path):
     reread = read_tifxyz(out)
     np.testing.assert_array_equal(reread.mask_pages, (mask, other))
     np.testing.assert_array_equal(read_tifxyz(out, use_mask=False).xyz, mesh.xyz)
+
+
+def test_windows_empty_directory_retry(tmp_path, monkeypatch):
+    import os
+
+    dest = tmp_path / "café"
+    dest.mkdir()
+
+    def windows_replace(src, dst):
+        assert dst == dest and dest.is_dir()
+        error = PermissionError("Existing directory")
+        error.winerror = 5
+        raise error
+
+    monkeypatch.setattr(os, "replace", windows_replace)
+    src = plane()
+    write_tifxyz(src, dest)
+    np.testing.assert_array_equal(read_tifxyz(dest).xyz, src.xyz)
+
+
+def test_windows_retry_preserves_concurrent_file(tmp_path, monkeypatch):
+    import os
+
+    dest = tmp_path / "new"
+    dest.mkdir()
+
+    def busy_replace(src, dst):
+        (dst / "keep").write_bytes(b"untouched")
+        error = PermissionError("Existing directory")
+        error.winerror = 5
+        raise error
+
+    monkeypatch.setattr(os, "replace", busy_replace)
+    with pytest.raises(PermissionError):
+        write_tifxyz(plane(), dest)
+    assert (dest / "keep").read_bytes() == b"untouched"
+    assert len(list(dest.iterdir())) == 1
+
+
+def test_veto_after_blending_clears_both_offsets(monkeypatch):
+    import sheetsnap.tiled as tiled
+
+    source = plane()
+
+    def block_one(original, proposed, neighbors):
+        blocked = np.zeros_like(original.valid)
+        blocked[3, 3] = True
+        assert proposed.z[3, 3] > original.z[3, 3]
+        proposed.z[blocked] = original.z[blocked]
+        return blocked
+
+    monkeypatch.setattr(tiled, "veto_crossings", block_one)
+    result = snap_surface_tiled(source, Ridge(), tile_config=TileConfig(5, 2, False))
+    assert result.stats["vetoed_moves"] == result.stats["post_blend_vetoes"] == 1
+    assert result.offsets_vx[3, 3] == result.discrete_offsets_vx[3, 3] == 0
+    assert result.vetoed_mask[3, 3]
+
+
+@pytest.mark.parametrize("tile_size", [5, 16])
+@pytest.mark.parametrize("snap_whole", [False, True])
+def test_inpaint_counts_unique_vetoes_across_tiles(monkeypatch, tile_size, snap_whole):
+    from sheetsnap import solver
+    src = plane()
+    src.valid[:, 3:5] = False
+
+    def reject_all(original, proposed, neighbors):
+        hit = original.valid & (original.z != proposed.z)
+        for key in "xyz":
+            getattr(proposed, key)[hit] = getattr(original, key)[hit]
+        return hit
+
+    monkeypatch.setattr(solver, "veto_crossings", reject_all)
+    result = inpaint_holes_tiled(src, Ridge(), tile_config=TileConfig(tile_size, 2, False),
+                                 fill_mask=~src.valid, snap_whole_mesh=snap_whole)
+    assert result.stats["vetoed_moves"] == (64 if snap_whole else 16)
+    np.testing.assert_array_equal(result.mesh.xyz, result.bridge_mesh.xyz)

@@ -11,7 +11,7 @@ import numpy as np
 def draw(frames, scores, out):
     with np.load(frames, allow_pickle=False) as data:
         images, starts = data["images"], data["starts"]
-    result = json.loads(scores.read_text())
+    result = json.loads(scores.read_text(encoding='utf-8'))
     assert starts.tolist() == [s["start"] for s in result["real"]]
     assert images.shape == (43, 2, result["rows"], 180)
     for pair, entry in zip(images, result["real"]):

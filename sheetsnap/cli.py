@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from pathlib import Path
@@ -22,6 +23,7 @@ from .render import (
 )
 from .repair import recurring_stripes, RepairConfig, detect_and_fix_sheet_switches
 from .review import priority_switch_mask
+from .stripe_guard import screen_stripes
 from .solver import SnapConfig
 from .tifxyz_io import export_obj, export_vc3d_points_json, read_tifxyz, write_tifxyz
 from .tiled import TileConfig, inpaint_holes_tiled, snap_surface_tiled
@@ -74,7 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     # 1. snap
-    s_snap = sub.add_parser("snap", help="Globally snap a tifxyz surface (single-tile or tiled whole-scroll) to the continuous papyrus sheet.")
+    s_snap = sub.add_parser("snap", help="Refine a tifxyz surface along its normals using an approximate grid solver.")
     _add_common_args(s_snap)
     s_snap.add_argument("--radius", type=float, default=8.0, help="Normal search radius in voxels (default: 8.0).")
     s_snap.add_argument("--step", type=float, default=0.5, help="Normal sampling step in voxels (default: 0.5).")
@@ -86,10 +88,12 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common_args(s_inp, require_volume=False)
     s_inp.add_argument("--max-hole-radius", type=int, default=12, help="Max fillable hole/stripe radius in UV cells.")
     s_inp.add_argument("--stripe-width", type=int, help="Only fill recurring flanked horizontal gaps of exactly this width.")
+    s_inp.add_argument("--guard-stripes", action="store_true",
+                        help="Defer suspicious geometry-only stripe rows and save stripe_review.csv.")
     s_inp.add_argument("--geometry-only", action="store_true", help="Bridge only. No volume or CT sampling.")
     s_inp.add_argument("--sheet-thickness-um", type=float, default=55.0)
     s_inp.add_argument("--radius", type=float, default=8.0, help="CT snapping normal search radius in voxels.")
-    s_inp.add_argument("--snap-whole", action="store_true", help="Also globally snap the entire mesh after bridging.")
+    s_inp.add_argument("--snap-whole", action="store_true", help="Also refine known vertices after bridging.")
     s_inp.add_argument("--compare-fig", type=str, default=None)
 
     # 3. fix-switches
@@ -120,6 +124,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             parser.error("--propose-repair requires --volume")
         if review and (args.volume or args.surface_pred):
             print("Review only. CT and predictions are ignored. No repairs requested.", file=sys.stderr)
+    if getattr(args, "guard_stripes", False) and (not geom or not args.stripe_width or args.upsample != 1):
+        parser.error("--guard-stripes requires --geometry-only and --stripe-width on a native grid")
     if not review and not geom and not args.volume:
         parser.error("--volume is required unless using --geometry-only")
     if geom and (args.compare_fig or args.surface_pred or args.snap_whole or args.neighbor):
@@ -225,7 +231,20 @@ def main(argv: Optional[List[str]] = None) -> int:
             fill_mask=mask,
             snap_whole_mesh=args.snap_whole,
         )
+        if args.guard_stripes:
+            rejected, records = screen_stripes(mesh, res.mesh, mask, starts, args.stripe_width)
+            res.repaired_mask[rejected] = False
+            res.mesh.valid[rejected] = False
+            for axis in (res.mesh.x, res.mesh.y, res.mesh.z):
+                axis[rejected] = -1
+            res.stats.update(repaired_cells=int(res.repaired_mask.sum()),
+                             deferred_runs=len(records), deferred_cells=int(rejected.sum()))
         write_tifxyz(res.mesh, args.out, write_mask=args.write_mask)
+        if args.guard_stripes:
+            with (Path(args.out) / "stripe_review.csv").open("w", encoding="utf-8", newline="") as f:
+                writer = csv.writer(f, lineterminator="\n")
+                writer.writerow(("uv_row", "start_column", "end_column_exclusive", "reasons"))
+                writer.writerows(records)
         if args.export_obj:
             export_obj(res.mesh, args.export_obj)
         if args.vc3d_points:

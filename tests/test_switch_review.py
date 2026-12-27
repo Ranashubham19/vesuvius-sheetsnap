@@ -51,11 +51,11 @@ def test_review_default_does_not_rewrite_interior_or_read_ct(tmp_path):
         assert np.array_equal(copy.valid, original.valid)
         assert np.array_equal(np.load(dest / "switch_suspects.npy"), suspects)
         assert not np.load(dest / "switch_changed.npy").any()
-        report = json.loads((dest / "switch_review.json").read_text())
+        report = json.loads((dest / "switch_review.json").read_text(encoding='utf-8'))
         assert report["mode"] == "review"
         assert report["suspect_cells"] == int(suspects.sum())
         assert report["proposed_cells"] == report["changed_cells"] == 0
-        markers = json.loads(points.read_text())["collections"]["1"]["points"]
+        markers = json.loads(points.read_text(encoding='utf-8'))["collections"]["1"]["points"]
         assert np.array_equal([pt["p"] for pt in markers.values()], original.xyz[suspects])
 
 
@@ -165,7 +165,7 @@ def test_short_marker_list_preserves_raw_flags(tmp_path):
     priority = np.load(dest / "switch_priority.npy")
     assert raw.sum() == 80 and 0 < priority.sum() < raw.sum() and not (priority & ~raw).any()
     assert not np.load(dest / "switch_changed.npy").any()
-    pts = json.loads(markers.read_text())["collections"]["1"]["points"]
+    pts = json.loads(markers.read_text(encoding='utf-8'))["collections"]["1"]["points"]
     np.testing.assert_array_equal([pt["p"] for pt in pts.values()], mesh.xyz[priority])
 
 

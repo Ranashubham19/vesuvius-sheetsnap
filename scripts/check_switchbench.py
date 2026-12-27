@@ -53,7 +53,7 @@ def run(kit, patches, out):
     result = dict(kit_commit=COMMIT, valid_vertices=total)
     for label, points in alerts.items():
         filename = out / (label + ".json")
-        filename.write_text(json.dumps(points) + "\n")
+        filename.write_text(json.dumps(points) + "\n", encoding="utf-8")
         s = score(bench, load_alarms(filename, bench, fmt="grid", detector=label))
         assert s["corpus"]["geometry_check"] == "match"
         assert not s["detector"]["dropped_invalid_vertices"]
@@ -69,7 +69,7 @@ def run(kit, patches, out):
             strata=strata_recall(s, strata),
         )
         print(label, result[label]["flags"], s["recall"]["hits"], s["false_alarms"]["per_100mm"])
-    (out / "switchbench.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+    (out / "switchbench.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

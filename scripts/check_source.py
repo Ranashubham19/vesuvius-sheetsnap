@@ -92,7 +92,7 @@ def measure(geometry):
     # Read completed candidates first. Neither fit receives the flattened coordinates.
     original = read_tifxyz(CACHE/"meshes/paris4")
     bridge = read_tifxyz(geometry)
-    latest = OUT / (OUT/"latest.txt").read_text().strip()
+    latest = OUT / (OUT/"latest.txt").read_text(encoding='utf-8').strip()
     ct = read_tifxyz(latest/"exp7.tifxyz")
     mask, starts = recurring_stripes(original.valid)
     assert len(starts) == 43 and int(mask.sum()) == 715536
@@ -155,6 +155,6 @@ if __name__ == "__main__":
     rendered = json.dumps(result, indent=2, allow_nan=False) + "\n"
     print(rendered)
     if args.write:
-        SNAPSHOT.write_text(rendered)
+        SNAPSHOT.write_text(rendered, encoding="utf-8")
     else:
-        compare(json.loads(SNAPSHOT.read_text()), result)
+        compare(json.loads(SNAPSHOT.read_text(encoding='utf-8')), result)

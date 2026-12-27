@@ -147,7 +147,7 @@ def run(args):
         matched=pooled(matched) if matched else {},
         inputs=refs,
     )
-    args.out.write_text(json.dumps(result, sort_keys=True, indent=2, allow_nan=False) + "\n")
+    args.out.write_text(json.dumps(result, sort_keys=True, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     np.savez_compressed(args.frames, images=np.stack(frames), starts=np.array(starts))
 
 

@@ -99,6 +99,7 @@ def snap_surface_tiled(
     acc_nz = np.zeros((h, w), dtype=np.float32)
     acc_w = np.zeros((h, w), dtype=np.float32)
 
+    vetoed = np.zeros(mesh.shape, dtype=bool)
     tiles_processed = 0
     tiles_skipped = 0
     idx = 0
@@ -133,6 +134,7 @@ def snap_surface_tiled(
             dy = (res.mesh.y - sub.y).astype(np.float64)
             dz = (res.mesh.z - sub.z).astype(np.float64)
 
+            vetoed[r0:r1, c0:c1] |= res.vetoed_mask
             acc_dx[r0:r1, c0:c1] += w2d * dx
             acc_dy[r0:r1, c0:c1] += w2d * dy
             acc_dz[r0:r1, c0:c1] += w2d * dz
@@ -155,7 +157,9 @@ def snap_surface_tiled(
     out_mesh.y = np.where(covered, mesh.y + acc_dy / denom, np.where(mesh.valid, mesh.y, -1.0)).astype(np.float32)
     out_mesh.z = np.where(covered, mesh.z + acc_dz / denom, np.where(mesh.valid, mesh.z, -1.0)).astype(np.float32)
     blocked = veto_crossings(mesh, out_mesh, neighbor_meshes)
+    vetoed |= blocked
     acc_off[blocked] = 0.
+    acc_doff[blocked] = 0.
     out_mesh.name = f"{mesh.name}_sheetsnap_tiled"
     out_mesh.update_metadata()
 
@@ -171,6 +175,8 @@ def snap_surface_tiled(
     stats: Dict[str, float] = {
         "n_valid_vertices": int(np.sum(covered)),
         "tiles_total": int(total_tiles),
+        "vetoed_moves": int(vetoed.sum()),
+        "post_blend_vetoes": int(blocked.sum()),
         "tiles_processed": int(tiles_processed),
         "tiles_skipped": int(tiles_skipped),
         "tile_size": int(tcfg.tile_size),
@@ -192,6 +198,7 @@ def snap_surface_tiled(
         normals=normals,
         runtime_sec=dt,
         stats=stats,
+        vetoed_mask=vetoed,
     )
 
 
@@ -228,7 +235,7 @@ def inpaint_holes_tiled(
             repaired_mask=target_mask,
             bridge_mesh=mesh.copy(),
             runtime_sec=time.perf_counter() - t0,
-            stats={"repaired_cells": 0, "ct_snapped": 0, "tiles_repaired": 0},
+            stats={"repaired_cells": 0, "ct_snapped": 0, "vetoed_moves": 0, "tiles_repaired": 0},
         )
 
     h, w = mesh.shape
@@ -258,7 +265,7 @@ def inpaint_holes_tiled(
             repaired_mask=target_mask,
             bridge_mesh=bridge,
             runtime_sec=dt,
-            stats={"repaired_cells": int(np.sum(target_mask)), "ct_snapped": 0, "runtime_sec": dt},
+            stats={"repaired_cells": int(np.sum(target_mask)), "ct_snapped": 0, "vetoed_moves": 0, "runtime_sec": dt},
         )
 
     if snap_whole_mesh:
@@ -271,7 +278,9 @@ def inpaint_holes_tiled(
             surface_pred_volume=surface_pred_volume,
         )
         out_mesh = snap_res.mesh
+        vetoed_moves = snap_res.stats["vetoed_moves"]
         tiles_repaired = int(snap_res.stats.get("tiles_processed", 1))
+        post_blend_vetoes = snap_res.stats.get("post_blend_vetoes", 0)
     else:
         # 2. Tiled CT snapping restricted only to tiles containing repaired hole cells
         r_ranges = _tile_ranges(h, tcfg.tile_size, tcfg.overlap)
@@ -280,6 +289,7 @@ def inpaint_holes_tiled(
         acc_dy = np.zeros((h, w), dtype=np.float32)
         acc_dz = np.zeros((h, w), dtype=np.float32)
         acc_w = np.zeros((h, w), dtype=np.float32)
+        vetoed = np.zeros(mesh.shape, dtype=bool)
         tiles_repaired = 0
 
         for r0, r1 in r_ranges:
@@ -306,6 +316,7 @@ def inpaint_holes_tiled(
                 )
                 wc = _tile_blend_weights_1d(c1 - c0, c0, c1, w, tcfg.overlap)
                 w2d = (wr[:, None] * wc[None, :]) * sub_fill.astype(np.float64)
+                vetoed[r0:r1, c0:c1] |= sres.vetoed_mask & sub_fill
                 acc_dx[r0:r1, c0:c1] += w2d * (sres.mesh.x - sub_bridge.x).astype(np.float64)
                 acc_dy[r0:r1, c0:c1] += w2d * (sres.mesh.y - sub_bridge.y).astype(np.float64)
                 acc_dz[r0:r1, c0:c1] += w2d * (sres.mesh.z - sub_bridge.z).astype(np.float64)
@@ -318,7 +329,9 @@ def inpaint_holes_tiled(
         out_mesh.x = np.where(upd, bridge.x + acc_dx / denom, bridge.x).astype(np.float32)
         out_mesh.y = np.where(upd, bridge.y + acc_dy / denom, bridge.y).astype(np.float32)
         out_mesh.z = np.where(upd, bridge.z + acc_dz / denom, bridge.z).astype(np.float32)
-        veto_crossings(bridge, out_mesh, neighbor_meshes)
+        blocked = veto_crossings(bridge, out_mesh, neighbor_meshes)
+        post_blend_vetoes = int(blocked.sum())
+        vetoed_moves = int(np.count_nonzero(vetoed | blocked))
         out_mesh.name = f"{mesh.name}_inpainted_tiled"
         out_mesh.update_metadata()
 
@@ -332,6 +345,8 @@ def inpaint_holes_tiled(
         stats={
             "repaired_cells": int(np.sum(target_mask)),
             "ct_snapped": 1,
+            "vetoed_moves": vetoed_moves,
+            "post_blend_vetoes": post_blend_vetoes,
             "tiles_repaired": int(tiles_repaired),
             "mean_ct_correction_over_bridge_vx": float(np.mean(shift)),
             "max_ct_correction_over_bridge_vx": float(np.max(shift)),

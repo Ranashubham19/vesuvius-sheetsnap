@@ -17,10 +17,15 @@ env:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-24.04]
         python-version: ["3.10", "3.11", "3.12"]
+        include:
+          - os: windows-2022
+            python-version: "3.12"
 
     steps:
       - uses: actions/checkout@v6
@@ -62,9 +67,15 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/audit/')
         run: |
           python scripts/audit_e2e.py --live-s3
+          # Use one AVX kernel on x86-64 runners. See docs/verification.md.
+          grep -qw avx /proc/cpuinfo
+          export OPENBLAS_CORETYPE=Sandybridge
+          export NPY_DISABLE_CPU_FEATURES=AVX512_SPR,AVX512_ICL,X86_V4
           python scripts/run_all_benchmarks.py
           python scripts/compare_replay.py
           python scripts/check_example.py
           bash scripts/check_native.sh upstream --real
           python scripts/check_whole.py data_cache/meshes/paris4 geometry-check.tifxyz
           python scripts/check_source.py geometry-check.tifxyz
+          sheetsnap inpaint --mesh data_cache/meshes/paris4 --stripe-width 8 --geometry-only --guard-stripes --out guarded.tifxyz
+          python scripts/check_stripe_review.py geometry-check.tifxyz guarded.tifxyz

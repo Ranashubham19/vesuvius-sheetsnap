@@ -17,7 +17,7 @@ PATCH_SHA256 = "f2bd31747b047239aa88c6d09a748bd0fac7af67ff1437ac353958869a47dd8c
 
 
 def load_source(folder):
-    expected = json.loads((DOC / "benchmark_results.json").read_text())["mesh_sha256"]
+    expected = json.loads((DOC / "benchmark_results.json").read_text(encoding='utf-8'))["mesh_sha256"]
     if (folder / "mask.tif").exists():
         raise ValueError("Unexpected mask on the June source")
     for name in ("meta.json", "x.tif", "y.tif", "z.tif"):
@@ -79,7 +79,7 @@ def main():
     with np.load(args.patch, allow_pickle=False) as data:
         xyz = data["xyz"]
     deferred = np.zeros(mesh.shape, dtype=bool)
-    with (DATA / "deferred.csv").open() as f:
+    with (DATA / "deferred.csv").open(encoding="utf-8") as f:
         for row in csv.DictReader(f):
             y, x, end = (
                 int(row[field]) for field in ("uv_row", "start_column", "end_column_exclusive")

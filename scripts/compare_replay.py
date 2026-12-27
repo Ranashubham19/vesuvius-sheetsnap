@@ -41,5 +41,5 @@ def compare(base, run, path="", errors=None):
 if __name__ == "__main__":
     snapshot = json.loads(subprocess.check_output(
         ["git", "show", "HEAD:docs/benchmark_results.json"], cwd=ROOT))
-    compare(snapshot, json.loads((DOC/"benchmark_results.json").read_text()))
+    compare(snapshot, json.loads((DOC/"benchmark_results.json").read_text(encoding='utf-8')))
     print("Replay agrees with committed values within the documented tolerances")

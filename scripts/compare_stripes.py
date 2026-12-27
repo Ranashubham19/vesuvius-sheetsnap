@@ -62,7 +62,7 @@ assert accepted.any() and np.all(accepted == accepted[:, :1])
 if len(sys.argv) > 3:
     folder = Path(sys.argv[3])
     folder.mkdir(exist_ok=True, parents=True)
-    with (folder / "deferred.csv").open("w", newline="") as dst:
+    with (folder / "deferred.csv").open("w", newline="", encoding="utf-8") as dst:
         writer = csv.writer(dst, lineterminator="\n")
         writer.writerow(["uv_row", "start_column", "end_column_exclusive"])
         writer.writerows(
